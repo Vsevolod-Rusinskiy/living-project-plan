@@ -12,14 +12,28 @@ export function calculateTaskProgress(task: TaskNode): number {
 
 export function calculateSectionProgress(section: SectionNode): number {
   const taskProgress = section.tasks.map(calculateTaskProgress);
-  const childSectionProgress = section.children.map(calculateSectionProgress);
+  const childSectionProgress = section.children
+    .map((child) => ({
+      progress: calculateSectionProgress(child),
+      contributes: sectionContributesToProgress(child)
+    }))
+    .filter((child) => child.contributes)
+    .map((child) => child.progress);
 
   section.progressPercent = average([...taskProgress, ...childSectionProgress]);
   return section.progressPercent;
 }
 
 export function calculateProjectProgress(plan: ProjectPlan): number {
-  plan.progressPercent = average(plan.sections.map(calculateSectionProgress));
+  const sectionProgress = plan.sections
+    .map((section) => ({
+      progress: calculateSectionProgress(section),
+      contributes: sectionContributesToProgress(section)
+    }))
+    .filter((section) => section.contributes)
+    .map((section) => section.progress);
+
+  plan.progressPercent = average(sectionProgress);
   return plan.progressPercent;
 }
 
@@ -38,3 +52,6 @@ function average(values: number[]): number {
   return Math.round(total / values.length);
 }
 
+function sectionContributesToProgress(section: SectionNode): boolean {
+  return section.tasks.length > 0 || section.children.some(sectionContributesToProgress);
+}

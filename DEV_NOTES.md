@@ -20,16 +20,19 @@ Create a minimal Node.js + TypeScript foundation for reading `PROJECT_PLAN.md`, 
 - Leaf task progress is `100%` for `[x]` and `0%` for `[ ]`.
 - Parent task progress is the rounded average of direct child task progress.
 - Section progress is the rounded average of direct tasks and child sections.
-- Empty sections are treated as `0%`.
+- Empty sections are displayed as `0%`.
+- Empty sections do not contribute to parent section or project progress.
 
 ## Experiments
 
 - Checked the CLI output against `data/workspace/PROJECT_PLAN.md`.
+- Performed final Phase 1 verification for nesting, order, source line numbers, read-only analysis, empty sections, rounding, progress bars, and architecture scope.
 
 ## Problems
 
 - `node --test` did not accept the original quoted glob reliably, so the test script now runs the compiled `dist/test` directory.
 - Lint is not configured yet; Phase 1 only runs tests and TypeScript typecheck.
+- No Phase 2 work has started.
 
 ## Next Steps
 
@@ -46,6 +49,7 @@ Create a minimal Node.js + TypeScript foundation for reading `PROJECT_PLAN.md`, 
 - Implemented progress calculation and 10-square progress bars.
 - Added CLI demo command.
 - Added tests for flat tasks, nested tasks, complete sections, zero-progress sections, empty sections, rounding, progress bars, and read-only analysis.
+- Added final verification tests for deeper nesting, task order, source line numbers, empty-section exclusion from parent/project progress, and progress bar boundary values.
 - Ran `npm run typecheck` successfully.
 - Ran `npm test` successfully.
 - Ran `npm run demo` successfully.
