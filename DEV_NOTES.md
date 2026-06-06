@@ -2,11 +2,11 @@
 
 ## Current Phase
 
-Phase 2 - archive logic.
+Phase 3 - local web UI.
 
 ## Current Task
 
-Add safe archiving for old completed leaf tasks from `PROJECT_PLAN.md` into `PROJECT_ARCHIVE.md`.
+Add a local Express web UI for viewing the project plan and safely running archive preview/apply.
 
 ## Decisions
 
@@ -38,6 +38,14 @@ Add safe archiving for old completed leaf tasks from `PROJECT_PLAN.md` into `PRO
 - Archive apply mode is a no-op when there are no tasks to move: it does not write files and does not create backups.
 - `npm run verify` runs the full automated Phase 1/Phase 2 check suite: tests followed by TypeScript typecheck.
 - Backup files matching `*.bak` are ignored by Git.
+- Phase 3 uses a minimal Express server on TypeScript.
+- The frontend is static HTML, CSS, and vanilla JavaScript.
+- No React, Next.js, Vue, Vite, database, Supabase, embeddings, AI API, or RAG are used in Phase 3.
+- `GET /api/plan` is read-only and includes archive-aware progress when `PROJECT_ARCHIVE.md` exists.
+- `POST /api/archive/preview` is read-only and creates no backups.
+- `POST /api/archive/apply` is the only web API endpoint that can write files, and only when the user confirms through the UI.
+- Web API handlers reuse existing parser, archive-progress, progress bar, and archive modules.
+- The UI is local-only and served at `http://localhost:3000` through `npm run web`.
 
 ## Experiments
 
@@ -47,6 +55,8 @@ Add safe archiving for old completed leaf tasks from `PROJECT_PLAN.md` into `PRO
 - Verified manual archive flow on the demo plan: project progress stayed at `47%` before and after archiving.
 - Verified repeated archive apply reports no changes and creates no new backups.
 - Added an automated integration test that replaces the manual archive smoke-test sequence.
+- Checked the Phase 3 dashboard in the in-app browser.
+- Checked archive preview from the UI in the current demo state.
 
 ## Problems
 
@@ -54,12 +64,13 @@ Add safe archiving for old completed leaf tasks from `PROJECT_PLAN.md` into `PRO
 - Lint is not configured yet; Phase 1 only runs tests and TypeScript typecheck.
 - Lint is still not configured; Phase 2 runs tests and TypeScript typecheck.
 - Manual archive smoke testing is no longer required for every run; use `npm run verify`.
-- No Phase 3 work has started.
+- Browser/API tests avoid opening a listening socket in the test runner because sandboxed tests cannot bind localhost; they test the same endpoint JSON contracts through exported web handlers.
+- No Phase 4 work has started.
 
 ## Next Steps
 
-- Review Phase 2 archive behavior and output format.
-- Start Phase 3 local web UI only after an explicit user command.
+- Review Phase 3 UI and API behavior.
+- Start Phase 4 database and embeddings only after an explicit user command.
 
 ## Completed Work
 
@@ -87,3 +98,11 @@ Add safe archiving for old completed leaf tasks from `PROJECT_PLAN.md` into `PRO
 - Added a full temporary-directory archive integration test covering archive creation, backups, open-task preservation, moved completed leaves, archive-aware progress stability, no-op repeat behavior, and duplicate prevention.
 - Added `npm run verify`.
 - Ran `npm run verify` successfully with 30 passing tests and TypeScript typecheck.
+- Added local Express app and `npm run web`.
+- Added `GET /api/plan`.
+- Added `POST /api/archive/preview`.
+- Added `POST /api/archive/apply`.
+- Added static dashboard in `public/`.
+- Added API tests for plan loading, archive-aware plan state, preview safety, apply behavior, plan refresh after apply, and no-op apply safety.
+- Ran `npm run verify` successfully with 36 passing tests and TypeScript typecheck.
+- Started the local web server on `http://localhost:3000`.

@@ -10,10 +10,15 @@
     "test": "npm run build && node --test dist/test",
     "demo": "npm run build && node dist/src/cli.js data/workspace/PROJECT_PLAN.md",
     "archive": "npm run build && node dist/src/archive-cli.js",
-    "archive:preview": "npm run build && node dist/src/archive-cli.js --preview"
+    "archive:preview": "npm run build && node dist/src/archive-cli.js --preview",
+    "web": "npm run build && node dist/src/web-server.js"
   },
   "devDependencies": {
+    "@types/express": "^5.0.6",
     "@types/node": "^20.14.10",
     "typescript": "^5.5.3"
+  },
+  "dependencies": {
+    "express": "^5.2.1"
   }
 }

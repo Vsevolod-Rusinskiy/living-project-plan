@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Living Project Plan</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <main class="shell">
+      <header class="page-header">
+        <div>
+          <p class="eyebrow">Local project plan</p>
+          <h1 id="project-title">Living Project Plan</h1>
+        </div>
+        <button id="refresh-button" class="secondary-button" type="button">Refresh</button>
+      </header>
+
+      <section class="summary-card" aria-label="Project summary">
+        <div>
+          <p class="label">Overall progress</p>
+          <div class="summary-progress">
+            <span id="project-progress">0%</span>
+            <span id="project-progress-bar" class="progress-bar" aria-hidden="true"></span>
+          </div>
+        </div>
+        <div>
+          <p class="label">Archived completed tasks</p>
+          <p id="archive-count" class="metric">0</p>
+        </div>
+      </section>
+
+      <section class="archive-panel" aria-label="Archive controls">
+        <div class="archive-header">
+          <div>
+            <h2>Archive completed tasks</h2>
+            <p class="muted">Preview first, then apply only after confirmation.</p>
+          </div>
+          <label class="keep-recent-label">
+            Keep recent
+            <input id="keep-recent" type="number" min="0" step="1" value="3">
+          </label>
+        </div>
+        <div class="actions">
+          <button id="preview-button" type="button">Preview</button>
+          <button id="apply-button" class="danger-button" type="button" disabled>Apply archive</button>
+          <button id="cancel-button" class="secondary-button" type="button" disabled>Cancel</button>
+        </div>
+        <p id="archive-message" class="message" role="status"></p>
+        <ul id="preview-list" class="preview-list"></ul>
+      </section>
+
+      <section aria-label="Project sections">
+        <div class="section-heading">
+          <h2>Plan tree</h2>
+        </div>
+        <div id="sections" class="sections"></div>
+      </section>
+    </main>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>
+
