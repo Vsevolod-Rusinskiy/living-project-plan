@@ -1,0 +1,282 @@
+# Architecture
+
+Living Project Plan is a local web application that reads a Markdown project plan, builds a task model, calculates progress, uses RAG to find relevant tasks, asks AI for a proposed update, and writes changes only after confirmation.
+
+## High-Level Flow
+
+```text
+User
+  |
+  v
+Local Web UI
+  |
+  +--> Read PROJECT_PLAN.md
+  |       |
+  |       v
+  |   Markdown Parser
+  |       |
+  |       v
+  |   Task Tree
+  |       |
+  |       +--> Progress Calculator
+  |       |
+  |       +--> Archive Manager
+  |
+  +--> Work Note Input
+          |
+          v
+      Embeddings + Vector Search
+          |
+          v
+      Relevant Plan Chunks
+          |
+          v
+      AI Patch Proposal
+          |
+          v
+      User Confirmation
+          |
+          v
+      Update PROJECT_PLAN.md
+          |
+          v
+      Recalculate Progress
+```
+
+## Main Components
+
+### File Reader
+
+Reads `PROJECT_PLAN.md` from the local project directory.
+
+Responsibilities:
+
+- check whether the file exists;
+- load Markdown text;
+- pass raw content to the parser;
+- avoid modifying the file during read operations.
+
+### Markdown Parser
+
+Converts Markdown checkbox lists into structured task nodes.
+
+Responsibilities:
+
+- detect checkbox list items;
+- detect completed and open states;
+- infer nesting from indentation;
+- preserve source line numbers;
+- preserve surrounding Markdown where possible;
+- produce warnings for ambiguous structure.
+
+### Task Tree
+
+In-memory representation of the plan.
+
+Responsibilities:
+
+- store parent-child task relationships;
+- preserve task order;
+- expose blocks, tasks, subtasks, and leaves;
+- provide stable task references for UI, RAG, and patch proposals.
+
+### Progress Calculator
+
+Computes completion percentages.
+
+Responsibilities:
+
+- calculate progress for each task block;
+- calculate total project progress;
+- use equal task weight in MVP;
+- provide values for text display and green square visual indicators.
+
+Example:
+
+```text
+Project Progress
+[green][green][green][empty][empty] 60%
+```
+
+### Archive Manager
+
+Keeps the main plan focused on current work.
+
+Responsibilities:
+
+- detect completed tasks old enough to archive;
+- keep active tasks in `PROJECT_PLAN.md`;
+- keep several recently completed tasks in `PROJECT_PLAN.md`;
+- move older completed tasks to `PROJECT_ARCHIVE.md`;
+- avoid archiving tasks with open subtasks;
+- preserve enough context to understand archived work later.
+
+### Local Web UI
+
+Displays project state and collects user input.
+
+Responsibilities:
+
+- show task tree;
+- show progress by block and for the whole project;
+- show green square progress indicators;
+- provide a field for a short work note;
+- show related sources found by RAG;
+- show AI patch proposals;
+- require confirmation before file writes.
+
+### Work Note Input
+
+A short text field where the user explains what changed.
+
+Examples:
+
+- "Finished Markdown parser and added tests for nested checkboxes."
+- "Implemented archive file creation and moved old completed onboarding tasks."
+- "Decided to postpone GitHub integration."
+
+### Embeddings
+
+Vector representations of task nodes and documentation chunks.
+
+Responsibilities:
+
+- turn task text and relevant context into embeddings;
+- update embeddings when the plan changes;
+- support semantic retrieval for work notes.
+
+### Vector Search
+
+Finds relevant plan chunks for a work note.
+
+Responsibilities:
+
+- embed the work note;
+- retrieve top-k related task chunks;
+- return relevance scores and source metadata;
+- handle low-relevance results.
+
+### AI Patch Proposal
+
+Structured AI response describing suggested plan changes.
+
+Responsibilities:
+
+- suggest which tasks to close;
+- suggest which tasks to add;
+- suggest which tasks should remain open;
+- include reasoning;
+- reference retrieved sources;
+- return machine-readable JSON.
+
+### User Confirmation
+
+The safety gate before any write.
+
+Responsibilities:
+
+- show proposed changes clearly;
+- let the user accept or reject changes;
+- optionally allow later editing of proposals;
+- block automatic writes.
+
+### Markdown Updater
+
+Applies confirmed changes to `PROJECT_PLAN.md`.
+
+Responsibilities:
+
+- update checkbox states;
+- insert new tasks in appropriate locations;
+- preserve unrelated Markdown;
+- call archive logic when needed;
+- write `PROJECT_PLAN.md` and `PROJECT_ARCHIVE.md`;
+- trigger progress recalculation after write.
+
+## Deterministic Logic
+
+Deterministic logic should produce predictable results without AI.
+
+Includes:
+
+- file reading;
+- Markdown checkbox parsing;
+- task tree construction;
+- progress calculation;
+- green square progress mapping;
+- archive eligibility checks;
+- Markdown file updates after confirmed changes;
+- validation of AI proposal JSON;
+- source line and task ID tracking.
+
+Deterministic logic should be heavily tested because it protects the user's project files.
+
+## RAG Logic
+
+RAG logic retrieves relevant context before asking AI.
+
+Includes:
+
+- chunk creation from task nodes and documentation;
+- embedding generation;
+- vector index storage;
+- top-k vector search;
+- relevance threshold handling;
+- source metadata returned to UI;
+- context assembly for AI.
+
+RAG logic should keep the AI context small and focused. It should not send the entire project plan unless the plan is small enough and the user accepts that behavior.
+
+## AI Logic
+
+AI logic proposes changes but does not apply them directly.
+
+Includes:
+
+- prompt construction;
+- structured JSON response request;
+- proposal validation;
+- reasoning display;
+- mapping AI suggestions back to known task IDs;
+- rejection of proposals that reference unknown or ambiguous tasks.
+
+AI output is advisory. The app writes files only after deterministic validation and explicit user confirmation.
+
+## Write Flow
+
+```text
+AI Proposal JSON
+  |
+  v
+Validate Proposal
+  |
+  v
+Show Diff / Change List
+  |
+  v
+User Confirms?
+  |
+  +--> No: discard proposal
+  |
+  +--> Yes
+        |
+        v
+    Apply Markdown Changes
+        |
+        v
+    Run Archive Logic
+        |
+        v
+    Write PROJECT_PLAN.md
+        |
+        v
+    Write PROJECT_ARCHIVE.md
+        |
+        v
+    Re-read + Recalculate
+```
+
+## MVP Deployment Shape
+
+The MVP runs locally. It does not require production deployment, login, payments, or cloud hosting.
+
