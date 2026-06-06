@@ -6,6 +6,13 @@ try {
   const options = parseArgs(args);
   const result = await archiveCompletedTasks(options);
 
+  if (!result.preview && !result.changed) {
+    console.log("No changes required. No files changed, no backups created.");
+    console.log(`Moved tasks: ${result.archivedTasks.length}`);
+    console.log(`Archive path: ${result.archivePath}`);
+    process.exit(0);
+  }
+
   console.log(result.preview ? "Archive preview" : "Archive complete");
   console.log(`Moved tasks: ${result.archivedTasks.length}`);
 
@@ -88,4 +95,3 @@ function parseArgs(args: string[]): {
 
   return { planPath, archivePath, keepRecent, preview };
 }
-

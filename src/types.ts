@@ -24,6 +24,7 @@ export interface SectionNode {
   children: SectionNode[];
   tasks: TaskNode[];
   progressPercent: number;
+  archivedCompletedTaskCount?: number;
 }
 
 export interface ParserWarning {
@@ -36,5 +37,5 @@ export interface ProjectPlan {
   sections: SectionNode[];
   warnings: ParserWarning[];
   progressPercent: number;
+  archivedCompletedTaskCount?: number;
 }
-

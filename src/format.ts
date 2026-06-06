@@ -5,6 +5,7 @@ export function formatProjectPlan(plan: ProjectPlan): string {
   const lines: string[] = [];
 
   lines.push(`Project progress: ${plan.progressPercent}% ${progressBar(plan.progressPercent)}`);
+  lines.push(`Archived completed tasks: ${plan.archivedCompletedTaskCount ?? 0}`);
   lines.push("");
   lines.push("Sections:");
 
@@ -45,4 +46,3 @@ function appendTask(lines: string[], task: TaskNode, depth: number): void {
     appendTask(lines, child, depth + 1);
   }
 }
-

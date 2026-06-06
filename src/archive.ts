@@ -19,6 +19,7 @@ export interface ArchivedTask {
 
 export interface ArchiveResult {
   preview: boolean;
+  changed: boolean;
   planPath: string;
   archivePath: string;
   planBackupPath?: string;
@@ -45,11 +46,13 @@ export async function archiveCompletedTasks(options: ArchiveOptions): Promise<Ar
   const plan = parseProjectPlan(planMarkdown, options.planPath);
   const { archivedTasks, keptRecentCompletedTasks } = selectArchiveTasks(plan, keepRecent);
   const archivedLineNumbers = new Set(archivedTasks.map((candidate) => candidate.lineStart));
-  const updatedPlanMarkdown = removeArchivedTasks(planMarkdown, plan, archivedLineNumbers);
-  const updatedArchiveMarkdown = buildArchiveMarkdown(archiveMarkdown, archivedTasks, date);
+  const hasChanges = archivedTasks.length > 0;
+  const updatedPlanMarkdown = hasChanges ? removeArchivedTasks(planMarkdown, plan, archivedLineNumbers) : planMarkdown;
+  const updatedArchiveMarkdown = hasChanges ? buildArchiveMarkdown(archiveMarkdown, archivedTasks, date) : archiveMarkdown ?? "";
 
   const result: ArchiveResult = {
     preview: options.preview ?? false,
+    changed: hasChanges,
     planPath: options.planPath,
     archivePath,
     archivedTasks: archivedTasks.map(toArchivedTask),
@@ -59,6 +62,10 @@ export async function archiveCompletedTasks(options: ArchiveOptions): Promise<Ar
   };
 
   if (options.preview) {
+    return result;
+  }
+
+  if (!hasChanges) {
     return result;
   }
 
@@ -297,4 +304,3 @@ function isNodeError(error: unknown): error is NodeJS.ErrnoException {
 function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
-

@@ -5,14 +5,12 @@ Demo project plan for Phase 1 parser and progress calculation.
 ## Foundation
 
 - [x] Create documentation structure
-  - [x] Add product spec
   - [x] Add architecture notes
   - [x] Add implementation plan
 - [x] Define MVP boundaries
 
 ## Markdown Parser
 
-- [x] Read PROJECT_PLAN.md
 - [ ] Parse Markdown headings
 - [ ] Parse checkbox tasks
   - [x] Detect open checkboxes
@@ -36,4 +34,3 @@ Demo project plan for Phase 1 parser and progress calculation.
 - [ ] Add AI proposal flow later
   - [ ] Validate proposal JSON
   - [ ] Require user confirmation
-

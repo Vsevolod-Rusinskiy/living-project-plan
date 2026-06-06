@@ -6,6 +6,7 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
+    "verify": "npm test && npm run typecheck",
     "test": "npm run build && node --test dist/test",
     "demo": "npm run build && node dist/src/cli.js data/workspace/PROJECT_PLAN.md",
     "archive": "npm run build && node dist/src/archive-cli.js",
