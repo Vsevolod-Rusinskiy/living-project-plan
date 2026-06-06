@@ -2,11 +2,11 @@
 
 ## Current Phase
 
-Phase 1 - Markdown parser and progress calculation.
+Phase 2 - archive logic.
 
 ## Current Task
 
-Create a minimal Node.js + TypeScript foundation for reading `PROJECT_PLAN.md`, parsing sections and checkbox tasks, calculating progress, rendering progress bars, and demonstrating the result through CLI.
+Add safe archiving for old completed leaf tasks from `PROJECT_PLAN.md` into `PROJECT_ARCHIVE.md`.
 
 ## Decisions
 
@@ -22,22 +22,34 @@ Create a minimal Node.js + TypeScript foundation for reading `PROJECT_PLAN.md`, 
 - Section progress is the rounded average of direct tasks and child sections.
 - Empty sections are displayed as `0%`.
 - Empty sections do not contribute to parent section or project progress.
+- Phase 2 archives only completed leaf tasks.
+- Inside each section, the archive command keeps the last `N` completed leaf tasks in `PROJECT_PLAN.md`.
+- The default `keepRecent` value is `3`.
+- Open tasks are never archived.
+- Parent tasks with children are not archived as task entries; completed parents may be removed only when all children were removed.
+- `PROJECT_ARCHIVE.md` is created with `# Project Archive` if missing.
+- Archive entries include source section title, task text, and archive date in `YYYY-MM-DD` format.
+- Archive apply mode creates `PROJECT_PLAN.md.bak` before writing.
+- Archive apply mode creates `PROJECT_ARCHIVE.md.bak` when the archive already exists.
+- Archive preview mode performs no writes and creates no backups.
 
 ## Experiments
 
 - Checked the CLI output against `data/workspace/PROJECT_PLAN.md`.
 - Performed final Phase 1 verification for nesting, order, source line numbers, read-only analysis, empty sections, rounding, progress bars, and architecture scope.
+- Checked `npm run archive:preview -- --keep-recent 3` against the demo plan.
 
 ## Problems
 
 - `node --test` did not accept the original quoted glob reliably, so the test script now runs the compiled `dist/test` directory.
 - Lint is not configured yet; Phase 1 only runs tests and TypeScript typecheck.
-- No Phase 2 work has started.
+- Lint is still not configured; Phase 2 runs tests and TypeScript typecheck.
+- No Phase 3 work has started.
 
 ## Next Steps
 
-- Review Phase 1 behavior and parser assumptions.
-- Start Phase 2 archive logic only after an explicit user command.
+- Review Phase 2 archive behavior and output format.
+- Start Phase 3 local web UI only after an explicit user command.
 
 ## Completed Work
 
@@ -53,3 +65,9 @@ Create a minimal Node.js + TypeScript foundation for reading `PROJECT_PLAN.md`, 
 - Ran `npm run typecheck` successfully.
 - Ran `npm test` successfully.
 - Ran `npm run demo` successfully.
+- Implemented archive planning and apply logic.
+- Added archive and archive preview CLI commands.
+- Added archive tests for old completed leaf tasks, open tasks, keep-recent behavior, `N = 0`, fewer completed tasks than `N`, nested tasks, empty sections, archive creation, appending, duplicate prevention, preview safety, backups, and read-only demo analysis.
+- Ran `npm test` successfully with 24 passing tests.
+- Ran `npm run typecheck` successfully.
+- Ran `npm run archive:preview -- --keep-recent 3` successfully.
