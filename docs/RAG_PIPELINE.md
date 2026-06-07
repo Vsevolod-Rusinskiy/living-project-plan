@@ -27,13 +27,13 @@ Optional later indexes:
 - previous work notes;
 - accepted AI patch proposals.
 
-For MVP, the most important source is the active task tree from `PROJECT_PLAN.md`.
+For Phase 4 and Phase 5, only the active task tree from `PROJECT_PLAN.md` is indexed. `PROJECT_ARCHIVE.md` is not indexed yet.
 
 ## Chunking Strategy
 
 ### Task Node Chunks
 
-One task node can be a separate chunk.
+In Phase 4, one task node is one chunk.
 
 Example chunk text:
 
@@ -51,7 +51,7 @@ This works well because user notes often refer to specific completed work.
 
 ### Subtree Chunks
 
-For parent tasks with several children, the app may create a chunk containing the parent and direct subtasks.
+Deferred. For parent tasks with several children, a future phase may create a chunk containing the parent and direct subtasks.
 
 Purpose:
 
@@ -61,7 +61,7 @@ Purpose:
 
 ### Section Chunks
 
-Markdown sections can become chunks when they contain text around the task list.
+Deferred. Markdown sections may become chunks later when they contain text around the task list.
 
 Purpose:
 
@@ -91,13 +91,21 @@ Metadata is required for displaying sources and detecting stale embeddings.
 
 1. Parse `PROJECT_PLAN.md`.
 2. Build or update task nodes.
-3. Convert task nodes and selected subtrees into chunk text.
+3. Convert each task node into one chunk.
 4. Compute a content hash for each chunk.
 5. Create embeddings for new or changed chunks.
 6. Store embeddings with chunk metadata.
-7. Remove or mark stale chunks when tasks disappear or move.
+7. Remove stale chunks when tasks disappear or move.
 
-The MVP can regenerate the whole index after each confirmed plan update if the plan is small.
+Phase 4 stores chunks in PostgreSQL with pgvector. Phase 5 retrieves related chunks from that index. Phase 5.5 supports switching between fake embeddings for deterministic offline checks, OpenAI embeddings for hosted manual semantic quality checks, and Ollama embeddings for local manual semantic quality checks. The verified local Ollama profile uses `nomic-embed-text-v2-moe` with `EMBEDDING_DIMENSIONS=768`.
+
+## Phase 5 Boundary
+
+Phase 5 implements read-only semantic retrieval over existing indexed task chunks. It does not auto-index before search, does not modify Markdown files, does not close tasks, and does not call chat completion APIs. AI patch proposals and RAG answer generation belong to Phase 6 or later.
+
+Phase 5.5 keeps the same boundary. It only adds provider/model/dimension configuration, schema support for `vector(768)`, and a safe `npm run index:reset` command for rebuilding demo task chunks when embedding settings change.
+
+The Ollama provider calls only the local `POST /api/embed` endpoint configured by `OLLAMA_BASE_URL`. It does not use API keys, chat completion APIs, or external services.
 
 ## Query Flow
 
@@ -107,7 +115,8 @@ The MVP can regenerate the whole index after each confirmed plan update if the p
 4. The app retrieves top-k relevant chunks.
 5. The app applies a minimum relevance threshold.
 6. The app displays sources to the user.
-7. The app sends the work note and selected chunks to AI.
+7. In Phase 5, the app stops here and displays the related task sources.
+8. In a later phase, the app may send the work note and selected chunks to AI.
 
 Example:
 
@@ -130,6 +139,17 @@ Initial MVP values:
 - optionally include direct children for selected parent tasks.
 
 The exact values can be adjusted during implementation.
+
+Phase 5 provides:
+
+- CLI search through `npm run search -- --query "semantic search" --top-k 5`;
+- API search through `POST /api/search`;
+- UI search through the local related task search panel;
+- source metadata including task text, section title, task path, source file, line number, status, and similarity score.
+
+The search uses pgvector cosine distance. Results are sorted by descending similarity and may be filtered by `minSimilarity`.
+
+Indexing and search must use the same embedding provider, model, and dimensions. The database stores this metadata per chunk. If the current search settings do not match the indexed chunks, the app should show a clear reindex instruction instead of returning misleading results.
 
 ## Context Sent To AI
 
@@ -268,4 +288,3 @@ After a confirmed update:
 5. Recalculate progress.
 6. Rebuild or update chunks.
 7. Refresh embeddings for changed chunks.
-

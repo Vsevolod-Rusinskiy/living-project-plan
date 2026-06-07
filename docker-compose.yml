@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: living-project-plan-postgres
+    environment:
+      POSTGRES_DB: living_project_plan
+      POSTGRES_USER: living_project_plan
+      POSTGRES_PASSWORD: living_project_plan
+    ports:
+      - "5433:5432"
+    volumes:
+      - living_project_plan_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U living_project_plan -d living_project_plan"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  living_project_plan_pgdata:

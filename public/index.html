@@ -50,6 +50,48 @@
         <ul id="preview-list" class="preview-list"></ul>
       </section>
 
+      <section class="index-panel" aria-label="RAG index">
+        <div>
+          <h2>RAG index</h2>
+          <p class="muted">Update task chunks and embeddings for the current plan.</p>
+        </div>
+        <button id="index-button" type="button">Update index</button>
+        <dl id="index-summary" class="index-summary">
+          <div><dt>Indexed</dt><dd>0</dd></div>
+          <div><dt>Updated</dt><dd>0</dd></div>
+          <div><dt>Removed</dt><dd>0</dd></div>
+          <div><dt>Unchanged</dt><dd>0</dd></div>
+          <div><dt>Provider</dt><dd>-</dd></div>
+          <div><dt>Model</dt><dd>-</dd></div>
+          <div><dt>Dimensions</dt><dd>-</dd></div>
+        </dl>
+        <p id="index-message" class="message" role="status"></p>
+      </section>
+
+      <section class="search-panel" aria-label="Related task search">
+        <div>
+          <h2>Related task search</h2>
+          <p class="muted">Find related indexed tasks without changing the plan.</p>
+        </div>
+        <label class="search-label">
+          Work note
+          <textarea id="search-query" rows="3" placeholder="Describe recent work or a task topic"></textarea>
+        </label>
+        <div class="search-controls">
+          <label>
+            Top K
+            <input id="search-top-k" type="number" min="1" step="1" value="5">
+          </label>
+          <label>
+            Min similarity
+            <input id="search-min-similarity" type="number" step="0.01" value="-1">
+          </label>
+          <button id="search-button" type="button">Search</button>
+        </div>
+        <p id="search-message" class="message" role="status"></p>
+        <ul id="search-results" class="search-results"></ul>
+      </section>
+
       <section aria-label="Project sections">
         <div class="section-heading">
           <h2>Plan tree</h2>
@@ -61,4 +103,3 @@
     <script src="/app.js" type="module"></script>
   </body>
 </html>
-

@@ -145,6 +145,17 @@ Responsibilities:
 - update embeddings when the plan changes;
 - support semantic retrieval for work notes.
 
+Phase 4 and Phase 5 implementation:
+
+- one task node becomes one chunk;
+- chunks are stored in PostgreSQL with pgvector;
+- the default provider is deterministic `fake`;
+- the `openai` provider is available only with explicit environment configuration;
+- the `ollama` provider is available only with explicit local environment configuration and calls local `POST /api/embed`;
+- the local Ollama MVP profile uses 768-dimensional embeddings;
+- indexed chunks store provider, model, and dimensions metadata;
+- semantic search retrieves existing chunks in read-only mode.
+
 ### Vector Search
 
 Finds relevant plan chunks for a work note.
@@ -227,6 +238,8 @@ Includes:
 
 RAG logic should keep the AI context small and focused. It should not send the entire project plan unless the plan is small enough and the user accepts that behavior.
 
+Current Phase 5.5 boundary: indexing and retrieval/top-k search exist. Search is read-only, does not auto-index, does not modify Markdown files, and does not call chat completion APIs. Provider/model/dimension mismatches require reindexing. AI patch proposals remain future work.
+
 ## AI Logic
 
 AI logic proposes changes but does not apply them directly.
@@ -279,4 +292,3 @@ User Confirms?
 ## MVP Deployment Shape
 
 The MVP runs locally. It does not require production deployment, login, payments, or cloud hosting.
-

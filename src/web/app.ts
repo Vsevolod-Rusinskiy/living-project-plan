@@ -3,8 +3,14 @@ import { dirname, join, resolve } from "node:path";
 import express, { type Request, type Response } from "express";
 import { archiveCompletedTasks, type ArchiveResult } from "../archive.js";
 import { applyArchivedProgress } from "../archive-progress.js";
+import { loadConfig } from "../config.js";
+import { createEmbeddingProvider } from "../embeddings.js";
+import { PostgresTaskChunkRepository } from "../db/postgres-repository.js";
+import { indexProjectPlan } from "../indexing/index-service.js";
+import type { IndexSummary } from "../indexing/types.js";
 import { progressBar } from "../progress.js";
 import { parseProjectPlanFile } from "../parser.js";
+import { defaultSearchProjectId, searchRelatedTasks, type SearchRelatedTasksResult } from "../search/search-service.js";
 import type { ProjectPlan, SectionNode, TaskNode } from "../types.js";
 
 export interface WebAppOptions {
@@ -12,6 +18,8 @@ export interface WebAppOptions {
   planPath?: string;
   archivePath?: string;
   staticRoot?: string;
+  indexHandler?: () => Promise<IndexSummary>;
+  searchHandler?: (input: SearchRequest) => Promise<SearchRelatedTasksResult>;
 }
 
 export interface WebPlanResponse {
@@ -54,11 +62,25 @@ interface ArchiveRequestBody {
   keepRecent?: unknown;
 }
 
+export interface SearchRequest {
+  query: string;
+  topK: number;
+  minSimilarity: number;
+}
+
+interface SearchRequestBody {
+  query?: unknown;
+  topK?: unknown;
+  minSimilarity?: unknown;
+}
+
 export function createWebApp(options: WebAppOptions = {}): express.Express {
   const workspaceRoot = resolve(options.workspaceRoot ?? "data/workspace");
   const planPath = resolve(options.planPath ?? join(workspaceRoot, "PROJECT_PLAN.md"));
   const archivePath = resolve(options.archivePath ?? join(dirname(planPath), "PROJECT_ARCHIVE.md"));
   const staticRoot = resolve(options.staticRoot ?? "public");
+  const indexHandler = options.indexHandler ?? (() => runPostgresIndex(planPath));
+  const searchHandler = options.searchHandler ?? ((input) => runPostgresSearch(input));
   const app = express();
 
   app.use(express.json());
@@ -90,7 +112,71 @@ export function createWebApp(options: WebAppOptions = {}): express.Express {
     }
   });
 
+  app.post("/api/index", async (_request: Request, response: Response) => {
+    try {
+      response.json(await runIndexHandler(indexHandler));
+    } catch (error) {
+      sendError(response, error);
+    }
+  });
+
+  app.post("/api/search", async (request: Request<object, object, SearchRequestBody>, response: Response) => {
+    try {
+      response.json(await runSearchHandler(searchHandler, parseSearchRequest(request.body)));
+    } catch (error) {
+      sendError(response, error);
+    }
+  });
+
   return app;
+}
+
+export async function runIndexHandler(indexHandler: () => Promise<IndexSummary>): Promise<IndexSummary> {
+  return indexHandler();
+}
+
+export async function runSearchHandler(
+  searchHandler: (input: SearchRequest) => Promise<SearchRelatedTasksResult>,
+  input: SearchRequest
+): Promise<SearchRelatedTasksResult> {
+  return searchHandler(input);
+}
+
+async function runPostgresIndex(planPath: string): Promise<IndexSummary> {
+  const config = loadConfig();
+  const provider = createEmbeddingProvider(config);
+  const repository = new PostgresTaskChunkRepository(config.databaseUrl);
+
+  try {
+    await repository.connect();
+    return await indexProjectPlan({
+      planPath,
+      repository,
+      embeddingProvider: provider
+    });
+  } finally {
+    await repository.close();
+  }
+}
+
+async function runPostgresSearch(input: SearchRequest): Promise<SearchRelatedTasksResult> {
+  const config = loadConfig();
+  const provider = createEmbeddingProvider(config);
+  const repository = new PostgresTaskChunkRepository(config.databaseUrl);
+
+  try {
+    await repository.connect();
+    return await searchRelatedTasks({
+      projectId: defaultSearchProjectId,
+      query: input.query,
+      topK: input.topK,
+      minSimilarity: input.minSimilarity,
+      embeddingProvider: provider,
+      repository
+    });
+  } finally {
+    await repository.close();
+  }
 }
 
 export async function readProjectState(planPath: string, archivePath: string): Promise<WebPlanResponse> {
@@ -183,6 +269,28 @@ function parseKeepRecent(value: unknown): number {
   }
 
   return value;
+}
+
+export function parseSearchRequest(body: SearchRequestBody): SearchRequest {
+  if (typeof body.query !== "string" || !body.query.trim()) {
+    throw new Error("query is required");
+  }
+
+  const topK = body.topK === undefined ? 5 : body.topK;
+  if (typeof topK !== "number" || !Number.isInteger(topK) || topK <= 0) {
+    throw new Error("topK must be a positive integer");
+  }
+
+  const minSimilarity = body.minSimilarity === undefined ? -1 : body.minSimilarity;
+  if (typeof minSimilarity !== "number" || Number.isNaN(minSimilarity)) {
+    throw new Error("minSimilarity must be a number");
+  }
+
+  return {
+    query: body.query,
+    topK,
+    minSimilarity
+  };
 }
 
 async function readOptionalFile(path: string): Promise<string | undefined> {

@@ -20,7 +20,7 @@ Can be minimal or deferred:
 
 Represents a local project tracked by Living Project Plan.
 
-MVP status: minimal or deferred.
+MVP status: required in Phase 4 for grouping indexed task chunks.
 
 Main fields:
 
@@ -40,7 +40,7 @@ Purpose:
 
 MVP note:
 
-For the first version, this can be a single implicit project loaded from the app working directory.
+For Phase 4, the application stores one deterministic local project row. Multiple projects are still out of scope.
 
 ## documents
 
@@ -103,7 +103,7 @@ MVP note:
 
 Represents searchable text units used for embeddings and RAG.
 
-MVP status: required once embeddings begin.
+MVP status: implemented in Phase 4 as `task_chunks`.
 
 Main fields:
 
@@ -111,10 +111,17 @@ Main fields:
 - `project_id` - owning project ID.
 - `document_id` - source document ID.
 - `task_node_id` - linked task node ID, if the chunk comes from a task.
-- `chunk_type` - `task_node`, `task_subtree`, `section`, `note`, or `documentation`.
+- `source_file` - source Markdown filename.
+- `section_title` - source section title.
+- `task_text` - task title without checkbox syntax.
+- `task_path` - section and parent-task path.
+- `line_start` - source line in `PROJECT_PLAN.md`.
+- `completed` - task completion status.
 - `text` - chunk text sent to the embedding model.
 - `embedding` - vector representation.
-- `metadata` - JSON metadata such as title, status, depth, path, and source lines.
+- `embedding_provider` - provider that created the vector, for example `fake` or `openai`.
+- `embedding_model` - model that created the vector, for example `text-embedding-3-small`.
+- `embedding_dimensions` - vector size; local Ollama MVP profile uses `768`.
 - `content_hash` - hash used to detect stale embeddings.
 - `created_at` - creation timestamp.
 - `updated_at` - last update timestamp.
@@ -127,7 +134,7 @@ Purpose:
 
 MVP note:
 
-One `task_node` can be one chunk. Larger parent tasks may also produce a subtree chunk containing their immediate children.
+Phase 4 uses the simplest MVP rule: one task node equals one chunk. Phase 5.5 stores provider/model/dimension metadata so search can reject mismatched embedding settings. Empty sections are not indexed. `PROJECT_ARCHIVE.md` is not indexed yet.
 
 ## work_notes
 
@@ -216,4 +223,3 @@ The MVP can start with:
 - local JSON or SQLite for embeddings and proposal history when needed.
 
 The safest rule is that `PROJECT_PLAN.md` remains the human-readable source of truth. Any database or index can be rebuilt from Markdown if needed.
-

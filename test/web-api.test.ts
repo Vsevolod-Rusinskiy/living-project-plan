@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyArchive, previewArchive, readProjectState } from "../src/web/app.js";
+import { applyArchive, parseSearchRequest, previewArchive, readProjectState, runIndexHandler, runSearchHandler } from "../src/web/app.js";
 
 test("GET /api/plan returns project structure", async () => {
   const workspace = await createWorkspace(`# Project
@@ -146,6 +146,63 @@ test("POST /api/archive/apply no-op does not create backup", async () => {
   } finally {
     await rm(workspace.root, { recursive: true, force: true });
   }
+});
+
+test("POST /api/index returns summary", async () => {
+  const payload = await runIndexHandler(async () => ({
+      indexed: 1,
+      updated: 2,
+      removed: 3,
+      unchanged: 4,
+      provider: "fake",
+      model: "text-embedding-3-small",
+      dimensions: 256
+    }));
+
+  assert.deepEqual(payload, {
+    indexed: 1,
+    updated: 2,
+    removed: 3,
+    unchanged: 4,
+    provider: "fake",
+    model: "text-embedding-3-small",
+    dimensions: 256
+  });
+});
+
+test("POST /api/search returns JSON results", async () => {
+  const payload = await runSearchHandler(
+    async (input) => ({
+      query: input.query,
+      topK: input.topK,
+      minSimilarity: input.minSimilarity,
+      provider: "controlled",
+      model: "controlled-model",
+      dimensions: 3,
+      results: [{
+        id: "chunk-1",
+        taskText: "Implement semantic search",
+        taskPath: "Project > RAG > Implement semantic search",
+        sectionTitle: "RAG",
+        sourceFile: "PROJECT_PLAN.md",
+        lineStart: 12,
+        completed: false,
+        similarity: 0.91
+      }]
+    }),
+    parseSearchRequest({ query: "semantic search", topK: 5, minSimilarity: 0.2 })
+  );
+
+  assert.equal(payload.results[0].taskText, "Implement semantic search");
+  assert.equal(payload.results[0].sectionTitle, "RAG");
+  assert.equal(payload.results[0].sourceFile, "PROJECT_PLAN.md");
+  assert.equal(payload.results[0].lineStart, 12);
+  assert.equal(payload.results[0].completed, false);
+  assert.equal(payload.results[0].similarity, 0.91);
+});
+
+test("POST /api/search rejects empty query", async () => {
+  assert.throws(() => parseSearchRequest({ query: "   " }), /query is required/);
 });
 
 async function createWorkspace(planMarkdown: string, archiveMarkdown?: string): Promise<{

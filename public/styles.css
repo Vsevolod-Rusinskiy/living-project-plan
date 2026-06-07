@@ -14,7 +14,8 @@ body {
 }
 
 button,
-input {
+input,
+textarea {
   font: inherit;
 }
 
@@ -122,9 +123,43 @@ h2 {
   white-space: nowrap;
 }
 
-.archive-panel {
+.archive-panel,
+.index-panel,
+.search-panel {
   margin-bottom: 28px;
   padding: 20px;
+}
+
+.index-panel,
+.search-panel {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+}
+
+.index-summary {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  margin: 16px 0 0;
+}
+
+.index-summary div {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 10px;
+}
+
+.index-summary dt {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.index-summary dd {
+  font-weight: 700;
+  margin: 4px 0 0;
 }
 
 .archive-header {
@@ -150,6 +185,37 @@ h2 {
   width: 100%;
 }
 
+.search-label,
+.search-controls label {
+  color: #334155;
+  display: grid;
+  gap: 6px;
+}
+
+.search-label {
+  margin-top: 16px;
+}
+
+.search-label textarea,
+.search-controls input {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 9px 10px;
+  width: 100%;
+}
+
+.search-label textarea {
+  resize: vertical;
+}
+
+.search-controls {
+  align-items: end;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 120px 160px max-content;
+  margin-top: 12px;
+}
+
 .actions {
   justify-content: flex-start;
   margin-bottom: 12px;
@@ -173,6 +239,34 @@ h2 {
   border: 1px solid #e2e8f0;
   border-radius: 6px;
   padding: 10px 12px;
+}
+
+.search-results {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+
+.search-results li {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 12px;
+}
+
+.search-result-title {
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.search-result-meta {
+  color: #64748b;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
 }
 
 .section-heading {
@@ -258,8 +352,12 @@ h2 {
     flex-direction: column;
   }
 
+  .index-summary,
+  .search-controls {
+    grid-template-columns: 1fr;
+  }
+
   button {
     width: 100%;
   }
 }
-
