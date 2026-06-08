@@ -2,11 +2,11 @@
 
 ## Current Phase
 
-Phase 6A.1 - proposal quality calibration.
+Phase 6B - safe proposal application after explicit confirmation.
 
 ## Current Task
 
-Calibrate read-only proposal previews so explicit completion notes close matching retrieved tasks, pending notes stay open, and retrieval sources are displayed reliably.
+Apply selected AI proposal changes safely after explicit user confirmation.
 
 ## Decisions
 
@@ -89,6 +89,18 @@ Calibrate read-only proposal previews so explicit completion notes close matchin
 - Proposal preview responses include applied `topK` and `minSimilarity`.
 - Proposal validation rejects unknown retrieved chunk IDs and empty created task text.
 - If retrieval finds no sufficiently relevant tasks, the proposal service does not call the LLM.
+- Phase 6B apply supports only completing existing open tasks and creating new open section-level tasks.
+- Phase 6B does not delete tasks, edit existing task text, move tasks, change headings, archive tasks, or apply changes automatically.
+- Proposal preview is stored server-side in an in-memory `ProposalStore` with a 15-minute TTL.
+- Apply requests must reference a stored `proposalId`; arbitrary client-sent proposal JSON is not accepted for writes.
+- Preview stores a hash of `PROJECT_PLAN.md`; apply rejects stale previews if the file changed after preview.
+- Successful apply creates `PROJECT_PLAN.md.bak`, writes through a temporary file plus rename, and never writes `PROJECT_ARCHIVE.md`.
+- Selected complete task ids must be present in the stored proposal `completeTaskIds`.
+- Selected create task indexes must point to stored proposal `createTasks`.
+- Create tasks are limited to existing section titles with `parentTaskId=null` in the MVP.
+- Nested create tasks from proposals are rejected until a safe insertion policy is designed.
+- After successful apply, the existing indexing service is called for the demo project.
+- If reindex fails after Markdown write, the API returns a warning and suggests `npm run index:reset`.
 - `npm run verify:db` is a separate real PostgreSQL + pgvector smoke test and is intentionally not part of `npm run verify`.
 - `verify:db` uses `FakeEmbeddingProvider`, temporary Markdown files, and a unique temporary project id.
 - `verify:db` cleans temporary database rows and temporary files in `finally`.
@@ -125,6 +137,7 @@ Calibrate read-only proposal previews so explicit completion notes close matchin
 - Verified real `npm run propose -- --note "Implemented semantic search. AI proposals are not implemented yet."` with local Ollama after strengthening the prompt and repair retry.
 - Added Phase 6A.1 prompt examples for explicit completion, explicit pending work, and vague notes.
 - Added deterministic offline tests for completion calibration, pending calibration, vague notes, neighboring task safety, min-similarity filtering, source metadata, and Markdown read-only behavior.
+- Added Phase 6B proposal store and safe application tests for TTL, repeated apply prevention, stale preview protection, no-op behavior, checkbox-only completion, section-level create task insertion, backup safety, archive preservation, reindex invocation, and API handler validation.
 
 ## Problems
 
@@ -142,13 +155,13 @@ Calibrate read-only proposal previews so explicit completion notes close matchin
 - Ollama embeddings are not used by automated tests and require a local Ollama server plus pulled model for manual checks.
 - Ollama proposal preview requires local Ollama plus `qwen3.5:4b` for real manual checks.
 - Local Ollama chat models may still return invalid JSON after retry; the command now reports concise response diagnostics and suggests increasing `LLM_NUM_PREDICT` when output is truncated.
-- Deterministic preview calibration is intentionally conservative and does not apply changes to Markdown.
-- Applying AI proposals is not implemented.
+- Deterministic preview calibration is intentionally conservative; only the Phase 6B application service can write selected, validated changes.
+- Phase 6B supports section-level task creation only. Proposal create tasks with `parentTaskId` are rejected.
 
 ## Next Steps
 
-- Review Phase 6A.1 proposal preview behavior.
-- Start Phase 6B apply/confirmation flow only after an explicit user command.
+- Review Phase 6B safe apply behavior in the local UI.
+- Start Phase 7 only after an explicit user command.
 
 ## Completed Work
 
@@ -219,3 +232,7 @@ Calibrate read-only proposal previews so explicit completion notes close matchin
 - Added read-only AI patch proposal preview UI block.
 - Added structured-output hardening for Ollama proposal preview.
 - Added proposal quality calibration and reliable retrieved source display.
+- Added in-memory proposal preview store with TTL and `proposalId`.
+- Added safe proposal application service for selected complete/create operations.
+- Added `POST /api/proposals/apply`.
+- Added UI checkboxes and explicit confirmation for selected proposal changes.

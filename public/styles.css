@@ -286,6 +286,12 @@ h2 {
   margin-top: 8px;
 }
 
+.proposal-choice {
+  align-items: flex-start;
+  display: flex;
+  gap: 8px;
+}
+
 .preview-warning {
   background: #fff7ed;
   border: 1px solid #fed7aa;

@@ -12,7 +12,7 @@ The tool reads `PROJECT_PLAN.md`, builds a task tree from Markdown checkbox list
 
 ## Status
 
-Phase 6A in progress: local parser, progress calculation, archive logic, local web UI, PostgreSQL + pgvector indexing, read-only semantic task search, and read-only AI patch proposal previews are implemented. Applying AI proposals is not implemented yet.
+Phase 6B in progress: local parser, progress calculation, archive logic, local web UI, PostgreSQL + pgvector indexing, semantic task search, read-only AI proposal previews, and safe application of selected proposal changes after explicit confirmation are implemented.
 
 ## Local Commands
 
@@ -107,7 +107,7 @@ npm run web
 
 Semantic search is read-only. It uses the configured embedding provider to embed the query, searches existing task chunks in pgvector, and returns source metadata. It does not update `PROJECT_PLAN.md` and does not auto-index.
 
-AI patch proposal preview is also read-only. It sends the work note plus retrieved task chunks to the configured local LLM provider and displays a structured proposal. It does not update `PROJECT_PLAN.md`, does not update `PROJECT_ARCHIVE.md`, does not create backups, and has no Apply action.
+AI patch proposal preview sends the work note plus retrieved task chunks to the configured local LLM provider and displays a structured proposal. Applying a proposal is a separate explicit user action in the local UI. The application service supports only changing selected existing open checkboxes from `[ ]` to `[x]` and adding selected new open tasks at an existing section level. It does not delete tasks, edit existing task text, move tasks, change headings, write `PROJECT_ARCHIVE.md`, or apply anything automatically.
 
 ## Real Semantic Search Check
 
@@ -199,7 +199,7 @@ npm run index:reset
 npm run propose -- --note "Implemented semantic search. AI proposals are not implemented yet."
 ```
 
-The proposal command and UI preview are read-only. They do not apply task closures or create new tasks in Markdown. The Ollama request uses `stream: false`, `think: false`, a structured JSON schema, and `LLM_NUM_PREDICT` to reduce truncated JSON responses. Retrieved sources are shown from server-side search results even if the model does not explicitly cite them; model-cited sources are displayed separately.
+The `npm run propose` command remains read-only. The UI stores a generated preview server-side with a short-lived `proposalId`; apply requests reference that stored proposal instead of sending arbitrary AI JSON back to the server. Before writing, the server checks that `PROJECT_PLAN.md` has not changed since preview, creates `PROJECT_PLAN.md.bak`, writes atomically through a temporary file and rename, then reindexes the demo project. Retrieved sources are shown from server-side search results even if the model does not explicitly cite them; model-cited sources are displayed separately.
 
 ## Documentation Structure
 

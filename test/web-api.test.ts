@@ -5,10 +5,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   applyArchive,
+  parseApplyProposalRequest,
   parseProposalRequest,
   parseSearchRequest,
   previewArchive,
   readProjectState,
+  runApplyProposalHandler,
   runIndexHandler,
   runProposalHandler,
   runSearchHandler
@@ -269,6 +271,75 @@ test("POST /api/proposals/preview returns JSON", async () => {
 
 test("POST /api/proposals/preview rejects empty workNote", async () => {
   assert.throws(() => parseProposalRequest({ workNote: "   " }), /workNote is required/);
+});
+
+test("POST /api/proposals/apply works through handler", async () => {
+  const payload = await runApplyProposalHandler(
+    async (input) => ({
+      changed: true,
+      message: "Changes applied after explicit confirmation.",
+      proposalId: input.proposalId,
+      planPath: "PROJECT_PLAN.md",
+      planBackupPath: "PROJECT_PLAN.md.bak",
+      appliedCompleteTasks: input.selectedCompleteTaskIds.map((id) => ({
+        id,
+        taskText: "Implement semantic search",
+        lineStart: 12
+      })),
+      appliedCreateTasks: [],
+      indexingSummary: {
+        indexed: 0,
+        updated: 1,
+        removed: 0,
+        unchanged: 3,
+        provider: "fake",
+        model: "fake",
+        dimensions: 3
+      }
+    }),
+    parseApplyProposalRequest({
+      proposalId: "proposal-1",
+      selectedCompleteTaskIds: ["chunk-1"],
+      selectedCreateTaskIndexes: []
+    })
+  );
+
+  assert.equal(payload.changed, true);
+  assert.equal(payload.proposalId, "proposal-1");
+  assert.equal(payload.appliedCompleteTasks[0].id, "chunk-1");
+  assert.equal(payload.indexingSummary?.updated, 1);
+});
+
+test("POST /api/proposals/apply empty selection returns no-op", async () => {
+  const input = parseApplyProposalRequest({
+    proposalId: "proposal-1",
+    selectedCompleteTaskIds: [],
+    selectedCreateTaskIndexes: []
+  });
+
+  const payload = await runApplyProposalHandler(async () => ({
+    changed: false,
+    message: "No changes selected. No files changed, no backups created.",
+    proposalId: input.proposalId,
+    planPath: "PROJECT_PLAN.md",
+    appliedCompleteTasks: [],
+    appliedCreateTasks: []
+  }), input);
+
+  assert.equal(payload.changed, false);
+  assert.equal(payload.message, "No changes selected. No files changed, no backups created.");
+});
+
+test("POST /api/proposals/apply validates request body", () => {
+  assert.throws(() => parseApplyProposalRequest({ proposalId: " " }), /proposalId is required/);
+  assert.throws(() => parseApplyProposalRequest({
+    proposalId: "proposal-1",
+    selectedCompleteTaskIds: [1]
+  }), /selectedCompleteTaskIds must be an array of strings/);
+  assert.throws(() => parseApplyProposalRequest({
+    proposalId: "proposal-1",
+    selectedCreateTaskIndexes: ["0"]
+  }), /selectedCreateTaskIndexes must be an array of integers/);
 });
 
 async function createWorkspace(planMarkdown: string, archiveMarkdown?: string): Promise<{

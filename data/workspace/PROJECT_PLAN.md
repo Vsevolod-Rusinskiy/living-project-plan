@@ -30,7 +30,7 @@ Demo project plan for Phase 1 parser and progress calculation.
 
 ## Not Started Section
 
-- [ ] Add semantic search later
+- [x] Add semantic search later
 - [ ] Add AI proposal flow later
   - [ ] Validate proposal JSON
   - [ ] Require user confirmation

@@ -31,6 +31,7 @@ export interface ProposalLlmProvider {
 }
 
 export interface PatchProposalPreview {
+  proposalId?: string;
   proposal: AiPatchProposal | null;
   retrievedTasks: SearchableTaskChunk[];
   sources: SearchableTaskChunk[];

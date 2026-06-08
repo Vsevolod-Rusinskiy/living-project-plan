@@ -1,5 +1,6 @@
 const state = {
-  previewTasks: []
+  previewTasks: [],
+  proposalPreview: null
 };
 
 const elements = {
@@ -39,7 +40,9 @@ const elements = {
   proposalConfidence: document.querySelector("#proposal-confidence"),
   proposalWarnings: document.querySelector("#proposal-warnings"),
   proposalSources: document.querySelector("#proposal-sources"),
-  proposalModelSources: document.querySelector("#proposal-model-sources")
+  proposalModelSources: document.querySelector("#proposal-model-sources"),
+  proposalApplyButton: document.querySelector("#proposal-apply-button"),
+  proposalClearButton: document.querySelector("#proposal-clear-button")
 };
 
 elements.refreshButton.addEventListener("click", () => loadPlan());
@@ -49,6 +52,8 @@ elements.cancelButton.addEventListener("click", clearPreview);
 elements.indexButton.addEventListener("click", updateIndex);
 elements.searchButton.addEventListener("click", searchRelatedTasks);
 elements.proposalButton.addEventListener("click", generateProposalPreview);
+elements.proposalApplyButton.addEventListener("click", applyProposal);
+elements.proposalClearButton.addEventListener("click", clearProposal);
 
 await loadPlan();
 
@@ -273,6 +278,7 @@ async function generateProposalPreview() {
 }
 
 function renderProposal(result) {
+  state.proposalPreview = result.proposal ? result : null;
   const tasksById = new Map(result.retrievedTasks.map((task) => [task.id, task]));
   elements.proposalThreshold.textContent = `Top K ${result.topK}; min similarity ${result.minSimilarity}`;
   elements.proposalRetrieved.replaceChildren(...result.retrievedTasks.map(renderSearchResult));
@@ -286,19 +292,76 @@ function renderProposal(result) {
     elements.proposalWarnings.replaceChildren(...result.warnings.map((warning) => listItem(warning)));
     elements.proposalSources.replaceChildren();
     elements.proposalModelSources.replaceChildren();
+    elements.proposalApplyButton.disabled = true;
     elements.proposalOutput.hidden = false;
     return;
   }
 
   elements.proposalSummary.textContent = result.proposal.summary;
-  elements.proposalComplete.replaceChildren(...renderTaskIdList(result.proposal.completeTaskIds, tasksById));
+  elements.proposalComplete.replaceChildren(...renderSelectableTaskIdList(result.proposal.completeTaskIds, tasksById, "complete-task"));
   elements.proposalKeepOpen.replaceChildren(...renderTaskIdList(result.proposal.keepOpenTaskIds, tasksById));
-  elements.proposalCreate.replaceChildren(...renderCreateTasks(result.proposal.createTasks));
+  elements.proposalCreate.replaceChildren(...renderSelectableCreateTasks(result.proposal.createTasks));
   elements.proposalConfidence.textContent = result.proposal.confidence;
   elements.proposalWarnings.replaceChildren(...renderTextList(result.proposal.warnings));
   elements.proposalSources.replaceChildren(...result.sources.map(renderSearchResult));
   elements.proposalModelSources.replaceChildren(...renderSourceList(result.evidenceUsedByModel));
+  elements.proposalApplyButton.disabled = !result.proposalId;
   elements.proposalOutput.hidden = false;
+}
+
+async function applyProposal() {
+  const preview = state.proposalPreview;
+  if (!preview?.proposalId) {
+    elements.proposalMessage.textContent = "Generate a proposal preview first.";
+    return;
+  }
+
+  if (!confirm("Apply selected changes to PROJECT_PLAN.md?")) {
+    return;
+  }
+
+  const selectedCompleteTaskIds = Array.from(document.querySelectorAll("input[data-proposal-complete-id]:checked"))
+    .map((input) => input.dataset.proposalCompleteId);
+  const selectedCreateTaskIndexes = Array.from(document.querySelectorAll("input[data-proposal-create-index]:checked"))
+    .map((input) => Number(input.dataset.proposalCreateIndex));
+
+  elements.proposalApplyButton.disabled = true;
+  elements.proposalMessage.textContent = "Applying selected proposal changes...";
+
+  try {
+    const result = await requestJson("/api/proposals/apply", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        proposalId: preview.proposalId,
+        selectedCompleteTaskIds,
+        selectedCreateTaskIndexes
+      })
+    });
+
+    elements.proposalMessage.textContent = formatApplyResultMessage(result);
+    clearProposalOutput();
+    await loadPlan();
+  } catch (error) {
+    elements.proposalMessage.textContent = error instanceof Error ? error.message : String(error);
+    elements.proposalApplyButton.disabled = false;
+  }
+}
+
+function clearProposal() {
+  state.proposalPreview = null;
+  clearProposalOutput();
+  elements.proposalMessage.textContent = "Proposal cleared.";
+}
+
+function clearProposalOutput() {
+  elements.proposalOutput.hidden = true;
+  elements.proposalRetrieved.replaceChildren();
+  elements.proposalComplete.replaceChildren();
+  elements.proposalKeepOpen.replaceChildren();
+  elements.proposalCreate.replaceChildren();
+  elements.proposalSources.replaceChildren();
+  elements.proposalModelSources.replaceChildren();
 }
 
 function renderTaskIdList(ids, tasksById) {
@@ -312,12 +375,54 @@ function renderTaskIdList(ids, tasksById) {
   });
 }
 
+function renderSelectableTaskIdList(ids, tasksById, name) {
+  if (ids.length === 0) {
+    return [emptyListItem("none")];
+  }
+
+  return ids.map((id) => {
+    const task = tasksById.get(id);
+    const item = document.createElement("li");
+    const label = document.createElement("label");
+    label.className = "proposal-choice";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = true;
+    checkbox.name = name;
+    checkbox.dataset.proposalCompleteId = id;
+    label.append(checkbox, task ? `${task.taskText} (${task.sourceFile}:${task.lineStart})` : id);
+    item.append(label);
+    return item;
+  });
+}
+
 function renderCreateTasks(tasks) {
   if (tasks.length === 0) {
     return [emptyListItem("none")];
   }
 
   return tasks.map((task) => listItem(`${task.text} — ${task.reason}`));
+}
+
+function renderSelectableCreateTasks(tasks) {
+  if (tasks.length === 0) {
+    return [emptyListItem("none")];
+  }
+
+  return tasks.map((task, index) => {
+    const item = document.createElement("li");
+    const label = document.createElement("label");
+    label.className = "proposal-choice";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = task.parentTaskId === null;
+    checkbox.disabled = task.parentTaskId !== null;
+    checkbox.dataset.proposalCreateIndex = String(index);
+    const suffix = task.parentTaskId === null ? "" : " (nested create is not supported in Phase 6B)";
+    label.append(checkbox, `${task.text} — ${task.reason}${suffix}`);
+    item.append(label);
+    return item;
+  });
 }
 
 function renderTextList(values) {
@@ -390,6 +495,26 @@ function readNumber(value, fallback) {
 
 function setMessage(message) {
   elements.archiveMessage.textContent = message;
+}
+
+function formatApplyResultMessage(result) {
+  const parts = [result.message];
+  if (result.appliedCompleteTasks?.length) {
+    parts.push(`Completed: ${result.appliedCompleteTasks.map((task) => task.taskText).join(", ")}.`);
+  }
+  if (result.appliedCreateTasks?.length) {
+    parts.push(`Created: ${result.appliedCreateTasks.map((task) => task.text).join(", ")}.`);
+  }
+  if (result.planBackupPath) {
+    parts.push(`Backup: ${result.planBackupPath}`);
+  }
+  if (result.indexingSummary) {
+    parts.push(`Index: ${result.indexingSummary.indexed} indexed, ${result.indexingSummary.updated} updated, ${result.indexingSummary.removed} removed, ${result.indexingSummary.unchanged} unchanged.`);
+  }
+  if (result.indexingWarning) {
+    parts.push(result.indexingWarning);
+  }
+  return parts.join(" ");
 }
 
 async function requestJson(url, options) {

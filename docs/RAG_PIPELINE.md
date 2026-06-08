@@ -132,6 +132,29 @@ Phase 6A.1 calibrates proposal quality after runtime validation without weakenin
 - retrieved sources are displayed from server-side search results even when the model returns an empty `sourceChunkIds` array;
 - `sourceChunkIds` is treated as model evidence and displayed separately from retrieved sources.
 
+## Phase 6B Apply Boundary
+
+Phase 6B applies only user-selected, validated proposal operations after explicit confirmation.
+
+Allowed operations:
+
+- mark an existing open checkbox task as completed by changing only `[ ]` to `[x]`;
+- add a new open checkbox task at an existing section level.
+
+Not allowed:
+
+- deleting tasks;
+- editing existing task text;
+- moving tasks;
+- changing headings;
+- writing `PROJECT_ARCHIVE.md`;
+- automatic apply;
+- accepting arbitrary proposal JSON from the client.
+
+The server stores each preview in memory with a generated `proposalId`, a 15-minute TTL, retrieved source metadata, the validated proposal, and a hash of the current `PROJECT_PLAN.md`. Apply requests reference the stored `proposalId` and selected operation ids/indexes. If the proposal expired, was already applied, references unknown ids, or `PROJECT_PLAN.md` changed after preview, apply is rejected without backup or file writes.
+
+For the MVP, proposal-created tasks are supported only when `parentTaskId` is `null` and `sectionTitle` matches exactly one existing section. Nested task creation is rejected until a safer insertion policy is implemented.
+
 ## Query Flow
 
 1. User enters a work note.

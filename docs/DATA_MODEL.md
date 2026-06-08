@@ -197,9 +197,9 @@ Purpose:
 - supports review and confirmation;
 - provides an audit trail for plan changes.
 
-Phase 6A note:
+Phase 6B note:
 
-Preview proposals are not applied, not backed up, and not written to Markdown.
+For the local MVP, `ai_patch_proposals` are stored in an in-memory server-side proposal store rather than a database table. The stored record includes a generated `proposalId`, `createdAt`, `expiresAt`, work note, validated proposal JSON, retrieved sources, model-referenced sources, and a hash of `PROJECT_PLAN.md` at preview time. Apply uses this stored record and never accepts arbitrary proposal JSON from the client.
 
 ## Relationships
 

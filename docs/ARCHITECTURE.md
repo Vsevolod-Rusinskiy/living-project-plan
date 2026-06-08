@@ -247,7 +247,7 @@ Includes:
 
 RAG logic should keep the AI context small and focused. It should not send the entire project plan unless the plan is small enough and the user accepts that behavior.
 
-Current Phase 6A boundary: indexing, retrieval/top-k search, and read-only AI proposal preview exist. Search and preview do not auto-index, do not modify Markdown files, and do not apply AI suggestions. Provider/model/dimension mismatches require reindexing. Ollama proposal preview uses compact retrieved context, schema-bound JSON output, `think: false`, `stream: false`, configured `LLM_NUM_PREDICT`, and one repair retry for empty or incomplete JSON. Phase 6A.1 adds conservative deterministic calibration for explicit completed/pending evidence and displays retrieved sources separately from model-referenced sources. Applying proposals remains future work.
+Current Phase 6B boundary: indexing, retrieval/top-k search, read-only AI proposal preview, and safe selected apply exist. Search and preview do not auto-index and do not modify Markdown files. Provider/model/dimension mismatches require reindexing. Ollama proposal preview uses compact retrieved context, schema-bound JSON output, `think: false`, `stream: false`, configured `LLM_NUM_PREDICT`, and one repair retry for empty or incomplete JSON. Phase 6A.1 adds conservative deterministic calibration for explicit completed/pending evidence and displays retrieved sources separately from model-referenced sources. Phase 6B applies only selected complete/create operations after explicit confirmation through a deterministic application service.
 
 ## AI Logic
 
@@ -263,6 +263,16 @@ Includes:
 - rejection of proposals that reference unknown or ambiguous tasks.
 
 AI output is advisory. The app writes files only after deterministic validation and explicit user confirmation.
+
+Phase 6B separates AI output from file writes:
+
+- AI produces only a validated proposal preview;
+- the server stores the preview with a generated `proposalId`, TTL, source metadata, and plan hash;
+- the client can apply only selected ids/indexes from that stored preview;
+- deterministic apply code validates current file state before writing;
+- `PROJECT_PLAN.md` is backed up and written atomically;
+- `PROJECT_ARCHIVE.md` is not touched by proposal apply;
+- the index is rebuilt after a successful Markdown update.
 
 ## Write Flow
 
@@ -283,19 +293,13 @@ User Confirms?
   +--> Yes
         |
         v
-    Apply Markdown Changes
-        |
-        v
-    Run Archive Logic
+    Apply Selected Markdown Changes
         |
         v
     Write PROJECT_PLAN.md
         |
         v
-    Write PROJECT_ARCHIVE.md
-        |
-        v
-    Re-read + Recalculate
+    Reindex + Re-read + Recalculate
 ```
 
 ## MVP Deployment Shape

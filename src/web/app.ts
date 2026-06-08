@@ -10,8 +10,10 @@ import { indexProjectPlan } from "../indexing/index-service.js";
 import type { IndexSummary } from "../indexing/types.js";
 import { progressBar } from "../progress.js";
 import { parseProjectPlanFile } from "../parser.js";
+import { applyStoredProposal, hashMarkdown, type ApplyProposalResult } from "../proposals/proposal-apply.js";
 import { createProposalLlmProvider } from "../proposals/llm-providers.js";
 import { createPatchProposal } from "../proposals/proposal-service.js";
+import { ProposalStore } from "../proposals/proposal-store.js";
 import type { PatchProposalPreview } from "../proposals/types.js";
 import { defaultSearchProjectId, searchRelatedTasks, type SearchRelatedTasksResult } from "../search/search-service.js";
 import type { ProjectPlan, SectionNode, TaskNode } from "../types.js";
@@ -24,6 +26,8 @@ export interface WebAppOptions {
   indexHandler?: () => Promise<IndexSummary>;
   searchHandler?: (input: SearchRequest) => Promise<SearchRelatedTasksResult>;
   proposalHandler?: (input: ProposalRequest) => Promise<PatchProposalPreview>;
+  applyProposalHandler?: (input: ApplyProposalRequest) => Promise<ApplyProposalResult>;
+  proposalStore?: ProposalStore;
 }
 
 export interface WebPlanResponse {
@@ -90,6 +94,18 @@ interface ProposalRequestBody {
   minSimilarity?: unknown;
 }
 
+export interface ApplyProposalRequest {
+  proposalId: string;
+  selectedCompleteTaskIds: string[];
+  selectedCreateTaskIndexes: number[];
+}
+
+interface ApplyProposalRequestBody {
+  proposalId?: unknown;
+  selectedCompleteTaskIds?: unknown;
+  selectedCreateTaskIndexes?: unknown;
+}
+
 export function createWebApp(options: WebAppOptions = {}): express.Express {
   const workspaceRoot = resolve(options.workspaceRoot ?? "data/workspace");
   const planPath = resolve(options.planPath ?? join(workspaceRoot, "PROJECT_PLAN.md"));
@@ -98,6 +114,8 @@ export function createWebApp(options: WebAppOptions = {}): express.Express {
   const indexHandler = options.indexHandler ?? (() => runPostgresIndex(planPath));
   const searchHandler = options.searchHandler ?? ((input) => runPostgresSearch(input));
   const proposalHandler = options.proposalHandler ?? ((input) => runPostgresProposal(input));
+  const proposalStore = options.proposalStore ?? new ProposalStore();
+  const applyProposalHandler = options.applyProposalHandler ?? ((input) => runPostgresProposalApply(input, planPath, proposalStore));
   const proposalDefaults = loadConfig();
   const app = express();
 
@@ -148,10 +166,33 @@ export function createWebApp(options: WebAppOptions = {}): express.Express {
 
   app.post("/api/proposals/preview", async (request: Request<object, object, ProposalRequestBody>, response: Response) => {
     try {
-      response.json(await runProposalHandler(proposalHandler, parseProposalRequest(request.body, {
+      const input = parseProposalRequest(request.body, {
         topK: proposalDefaults.retrievalTopK,
         minSimilarity: proposalDefaults.retrievalMinSimilarity
-      })));
+      });
+      const planMarkdown = await readFile(planPath, "utf8");
+      const preview = await runProposalHandler(proposalHandler, input);
+      if (preview.proposal) {
+        const stored = proposalStore.create({
+          workNote: input.workNote,
+          preview,
+          planHash: hashMarkdown(planMarkdown)
+        });
+        preview.proposalId = stored.id;
+      }
+      response.json(preview);
+    } catch (error) {
+      sendError(response, error);
+    }
+  });
+
+  app.post("/api/proposals/apply", async (request: Request<object, object, ApplyProposalRequestBody>, response: Response) => {
+    try {
+      const applyResult = await runApplyProposalHandler(applyProposalHandler, parseApplyProposalRequest(request.body));
+      response.json({
+        ...applyResult,
+        planState: await readProjectState(planPath, archivePath)
+      });
     } catch (error) {
       sendError(response, error);
     }
@@ -176,6 +217,13 @@ export async function runProposalHandler(
   input: ProposalRequest
 ): Promise<PatchProposalPreview> {
   return proposalHandler(input);
+}
+
+export async function runApplyProposalHandler(
+  applyProposalHandler: (input: ApplyProposalRequest) => Promise<ApplyProposalResult>,
+  input: ApplyProposalRequest
+): Promise<ApplyProposalResult> {
+  return applyProposalHandler(input);
 }
 
 async function runPostgresIndex(planPath: string): Promise<IndexSummary> {
@@ -234,6 +282,33 @@ async function runPostgresProposal(input: ProposalRequest): Promise<PatchProposa
   } finally {
     await repository.close();
   }
+}
+
+async function runPostgresProposalApply(input: ApplyProposalRequest, planPath: string, proposalStore: ProposalStore): Promise<ApplyProposalResult> {
+  const config = loadConfig();
+
+  return applyStoredProposal({
+    proposalId: input.proposalId,
+    selectedCompleteTaskIds: input.selectedCompleteTaskIds,
+    selectedCreateTaskIndexes: input.selectedCreateTaskIndexes,
+    planPath,
+    store: proposalStore,
+    reindex: async () => {
+      const embeddingProvider = createEmbeddingProvider(config);
+      const repository = new PostgresTaskChunkRepository(config.databaseUrl);
+
+      try {
+        await repository.connect();
+        return await indexProjectPlan({
+          planPath,
+          repository,
+          embeddingProvider
+        });
+      } finally {
+        await repository.close();
+      }
+    }
+  });
 }
 
 export async function readProjectState(planPath: string, archivePath: string): Promise<WebPlanResponse> {
@@ -373,6 +448,43 @@ export function parseProposalRequest(
     topK,
     minSimilarity
   };
+}
+
+export function parseApplyProposalRequest(body: ApplyProposalRequestBody): ApplyProposalRequest {
+  const proposalId = typeof body.proposalId === "string" ? body.proposalId.trim() : "";
+  if (!proposalId) {
+    throw new Error("proposalId is required");
+  }
+
+  return {
+    proposalId,
+    selectedCompleteTaskIds: readStringArray(body.selectedCompleteTaskIds, "selectedCompleteTaskIds"),
+    selectedCreateTaskIndexes: readIntegerArray(body.selectedCreateTaskIndexes, "selectedCreateTaskIndexes")
+  };
+}
+
+function readStringArray(value: unknown, fieldName: string): string[] {
+  if (value === undefined) {
+    return [];
+  }
+
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
+    throw new Error(`${fieldName} must be an array of strings`);
+  }
+
+  return value;
+}
+
+function readIntegerArray(value: unknown, fieldName: string): number[] {
+  if (value === undefined) {
+    return [];
+  }
+
+  if (!Array.isArray(value) || value.some((item) => !Number.isInteger(item))) {
+    throw new Error(`${fieldName} must be an array of integers`);
+  }
+
+  return value;
 }
 
 async function readOptionalFile(path: string): Promise<string | undefined> {

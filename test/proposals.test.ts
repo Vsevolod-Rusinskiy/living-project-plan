@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import { FakeEmbeddingProvider } from "../src/embeddings.js";
 import type { SearchableTaskChunk, TaskChunkSearchRepository } from "../src/indexing/types.js";
 import { FakeProposalLlmProvider, OllamaProposalLlmProvider } from "../src/proposals/llm-providers.js";
+import { applyStoredProposal, hashMarkdown } from "../src/proposals/proposal-apply.js";
 import { createPatchProposal } from "../src/proposals/proposal-service.js";
+import { ProposalStore } from "../src/proposals/proposal-store.js";
 import type { ProposalLlmInput, ProposalLlmProvider } from "../src/proposals/types.js";
 
 test("FakeProposalLlmProvider is deterministic", async () => {
@@ -447,6 +449,265 @@ test("proposal preview does not change Markdown files", async () => {
   }
 });
 
+test("ProposalStore creates ids, expires proposals, and blocks repeated apply", async () => {
+  let now = 1000;
+  const store = new ProposalStore({ ttlMs: 10, now: () => now });
+  const stored = store.create({
+    workNote: "Implemented semantic search",
+    preview: previewFor(validProposal("chunk-1"), [chunk("chunk-1", 0.9)]),
+    planHash: "hash"
+  });
+
+  assert.ok(stored.id);
+  assert.equal(store.get(stored.id).id, stored.id);
+  store.markApplied(stored.id);
+  assert.throws(() => store.get(stored.id), /already been applied/);
+
+  const expiring = store.create({
+    workNote: "Implemented semantic search",
+    preview: previewFor(validProposal("chunk-1"), [chunk("chunk-1", 0.9)]),
+    planHash: "hash"
+  });
+  now = 2000;
+  assert.throws(() => store.get(expiring.id), /Proposal expired/);
+});
+
+test("applyStoredProposal rejects unknown proposal id and invalid selections", async () => {
+  const root = await mkdtemp(join(tmpdir(), "living-project-plan-apply-"));
+  const planPath = join(root, "PROJECT_PLAN.md");
+  await writeFile(planPath, "# Project\n\n## Section\n\n- [ ] Add semantic search later\n", "utf8");
+
+  try {
+    const store = new ProposalStore();
+    const markdown = await readFile(planPath, "utf8");
+    const stored = store.create({
+      workNote: "Implemented semantic search",
+      preview: previewFor(validProposal("chunk-1"), [chunkWithText("chunk-1", "Add semantic search later", 0.9)]),
+      planHash: hashMarkdown(markdown)
+    });
+
+    await assert.rejects(() => applyStoredProposal({
+      proposalId: "missing",
+      selectedCompleteTaskIds: [],
+      selectedCreateTaskIndexes: [],
+      planPath,
+      store,
+      reindex: async () => summary()
+    }), /Unknown proposalId/);
+
+    await assert.rejects(() => applyStoredProposal({
+      proposalId: stored.id,
+      selectedCompleteTaskIds: ["not-approved"],
+      selectedCreateTaskIndexes: [],
+      planPath,
+      store,
+      reindex: async () => summary()
+    }), /unknown or unapproved task id/);
+
+    await assert.rejects(() => applyStoredProposal({
+      proposalId: stored.id,
+      selectedCompleteTaskIds: [],
+      selectedCreateTaskIndexes: [99],
+      planPath,
+      store,
+      reindex: async () => summary()
+    }), /unknown create task index/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("applyStoredProposal no-op selection does not change file or create backup", async () => {
+  const root = await mkdtemp(join(tmpdir(), "living-project-plan-apply-"));
+  const planPath = join(root, "PROJECT_PLAN.md");
+  const markdown = "# Project\n\n## Section\n\n- [ ] Add semantic search later\n";
+  await writeFile(planPath, markdown, "utf8");
+
+  try {
+    const { store, proposalId } = storeForPlan(markdown, validProposal("chunk-1"), [chunkWithText("chunk-1", "Add semantic search later", 0.9)]);
+    const stored = store.get(proposalId);
+    const result = await applyStoredProposal({
+      proposalId: stored.id,
+      selectedCompleteTaskIds: [],
+      selectedCreateTaskIndexes: [],
+      planPath,
+      store,
+      reindex: async () => {
+        throw new Error("should not reindex");
+      }
+    });
+
+    assert.equal(result.changed, false);
+    assert.equal(await readFile(planPath, "utf8"), markdown);
+    await assert.rejects(() => stat(`${planPath}.bak`), /ENOENT/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("applyStoredProposal blocks stale preview without backup", async () => {
+  const root = await mkdtemp(join(tmpdir(), "living-project-plan-apply-"));
+  const planPath = join(root, "PROJECT_PLAN.md");
+  const markdown = "# Project\n\n## Section\n\n- [ ] Add semantic search later\n";
+  await writeFile(planPath, markdown, "utf8");
+
+  try {
+    const { store, proposalId } = storeForPlan(markdown, validProposal("chunk-1"), [chunkWithText("chunk-1", "Add semantic search later", 0.9)]);
+    await writeFile(planPath, markdown.replace("later", "now"), "utf8");
+
+    await assert.rejects(() => applyStoredProposal({
+      proposalId,
+      selectedCompleteTaskIds: ["chunk-1"],
+      selectedCreateTaskIndexes: [],
+      planPath,
+      store,
+      reindex: async () => summary()
+    }), /PROJECT_PLAN\.md changed after preview/);
+    await assert.rejects(() => stat(`${planPath}.bak`), /ENOENT/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("applyStoredProposal completes only checkbox marker and preserves archive", async () => {
+  const root = await mkdtemp(join(tmpdir(), "living-project-plan-apply-"));
+  const planPath = join(root, "PROJECT_PLAN.md");
+  const archivePath = join(root, "PROJECT_ARCHIVE.md");
+  const markdown = "# Project\n\n## Section\n\n  - [ ] Add semantic search later\n- [ ] Other task\n";
+  const archiveMarkdown = "# Project Archive\n";
+  await writeFile(planPath, markdown, "utf8");
+  await writeFile(archivePath, archiveMarkdown, "utf8");
+  let reindexCalls = 0;
+
+  try {
+    const task = {
+      ...chunkWithText("chunk-1", "Add semantic search later", 0.9),
+      lineStart: 5
+    };
+    const { store, proposalId } = storeForPlan(markdown, validProposal("chunk-1"), [task]);
+    const result = await applyStoredProposal({
+      proposalId,
+      selectedCompleteTaskIds: ["chunk-1"],
+      selectedCreateTaskIndexes: [],
+      planPath,
+      store,
+      reindex: async () => {
+        reindexCalls += 1;
+        return summary({ updated: 1 });
+      }
+    });
+
+    assert.equal(result.changed, true);
+    assert.equal(reindexCalls, 1);
+    assert.equal(result.indexingSummary?.updated, 1);
+    assert.equal(await readFile(`${planPath}.bak`, "utf8"), markdown);
+    assert.equal(await readFile(archivePath, "utf8"), archiveMarkdown);
+    assert.equal(
+      await readFile(planPath, "utf8"),
+      "# Project\n\n## Section\n\n  - [x] Add semantic search later\n- [ ] Other task\n"
+    );
+
+    await assert.rejects(() => applyStoredProposal({
+      proposalId,
+      selectedCompleteTaskIds: ["chunk-1"],
+      selectedCreateTaskIndexes: [],
+      planPath,
+      store,
+      reindex: async () => summary()
+    }), /already been applied/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("applyStoredProposal creates open section-level task only in existing sections", async () => {
+  const root = await mkdtemp(join(tmpdir(), "living-project-plan-apply-"));
+  const planPath = join(root, "PROJECT_PLAN.md");
+  const markdown = "# Project\n\n## Section\n\n- [ ] Existing\n";
+  await writeFile(planPath, markdown, "utf8");
+
+  try {
+    const proposal = {
+      ...validProposal("chunk-1"),
+      completeTaskIds: [],
+      keepOpenTaskIds: ["chunk-1"],
+      createTasks: [{
+        sectionTitle: "Section",
+        parentTaskId: null,
+        text: "New follow-up task",
+        reason: "Needed next"
+      }],
+      sourceChunkIds: []
+    };
+    const { store, proposalId } = storeForPlan(markdown, proposal, [chunkWithText("chunk-1", "Existing", 0.9)]);
+    const result = await applyStoredProposal({
+      proposalId,
+      selectedCompleteTaskIds: [],
+      selectedCreateTaskIndexes: [0],
+      planPath,
+      store,
+      reindex: async () => summary({ indexed: 1 })
+    });
+
+    assert.equal(result.appliedCreateTasks[0]?.text, "New follow-up task");
+    assert.match(await readFile(planPath, "utf8"), /\n- \[ \] New follow-up task\n/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("applyStoredProposal rejects missing sections and nested create tasks", async () => {
+  const root = await mkdtemp(join(tmpdir(), "living-project-plan-apply-"));
+  const planPath = join(root, "PROJECT_PLAN.md");
+  const markdown = "# Project\n\n## Section\n\n- [ ] Existing\n";
+  await writeFile(planPath, markdown, "utf8");
+
+  try {
+    const missingSection = {
+      ...validProposal("chunk-1"),
+      completeTaskIds: [],
+      keepOpenTaskIds: ["chunk-1"],
+      createTasks: [{
+        sectionTitle: "Missing",
+        parentTaskId: null,
+        text: "New task",
+        reason: "Needed"
+      }],
+      sourceChunkIds: []
+    };
+    const { store, proposalId } = storeForPlan(markdown, missingSection, [chunkWithText("chunk-1", "Existing", 0.9)]);
+    await assert.rejects(() => applyStoredProposal({
+      proposalId,
+      selectedCompleteTaskIds: [],
+      selectedCreateTaskIndexes: [0],
+      planPath,
+      store,
+      reindex: async () => summary()
+    }), /Section not found/);
+
+    const nestedCreate = {
+      ...missingSection,
+      createTasks: [{
+        sectionTitle: "Section",
+        parentTaskId: "chunk-1",
+        text: "Nested task",
+        reason: "Needed"
+      }]
+    };
+    const { store: nestedStore, proposalId: nestedProposalId } = storeForPlan(markdown, nestedCreate, [chunkWithText("chunk-1", "Existing", 0.9)]);
+    await assert.rejects(() => applyStoredProposal({
+      proposalId: nestedProposalId,
+      selectedCompleteTaskIds: [],
+      selectedCreateTaskIndexes: [0],
+      planPath,
+      store: nestedStore,
+      reindex: async () => summary()
+    }), /Creating nested tasks from proposals is not supported/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 class ControlledSearchRepository implements TaskChunkSearchRepository {
   constructor(private readonly chunks: SearchableTaskChunk[]) {}
 
@@ -493,6 +754,58 @@ function validProposal(id: string) {
     confidence: "medium",
     warnings: [],
     sourceChunkIds: [id]
+  };
+}
+
+function previewFor(proposal: any, retrievedTasks: SearchableTaskChunk[]) {
+  return {
+    proposal,
+    retrievedTasks,
+    sources: retrievedTasks,
+    evidenceUsedByModel: retrievedTasks.filter((task) => proposal.sourceChunkIds.includes(task.id)),
+    topK: retrievedTasks.length,
+    minSimilarity: 0.3,
+    message: "Proposal preview generated. Preview only. No Markdown files changed.",
+    warnings: [],
+    embeddingProvider: "fake",
+    embeddingModel: "fake",
+    embeddingDimensions: 3,
+    llmProvider: "fake",
+    llmModel: "fake"
+  };
+}
+
+function storeForPlan(markdown: string, proposal: any, retrievedTasks: SearchableTaskChunk[]): {
+  store: ProposalStore;
+  proposalId: string;
+} {
+  const store = new ProposalStore();
+  const stored = store.create({
+    workNote: "Implemented semantic search",
+    preview: previewFor(proposal, retrievedTasks),
+    planHash: hashMarkdown(markdown)
+  });
+
+  return {
+    store,
+    proposalId: stored.id
+  };
+}
+
+function summary(overrides: Partial<{
+  indexed: number;
+  updated: number;
+  removed: number;
+  unchanged: number;
+}> = {}) {
+  return {
+    indexed: overrides.indexed ?? 0,
+    updated: overrides.updated ?? 0,
+    removed: overrides.removed ?? 0,
+    unchanged: overrides.unchanged ?? 0,
+    provider: "fake",
+    model: "fake",
+    dimensions: 3
   };
 }
 
