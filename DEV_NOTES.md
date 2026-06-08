@@ -2,11 +2,11 @@
 
 ## Current Phase
 
-Phase 6B - safe proposal application after explicit confirmation.
+Phase 7 - final polish, documentation, and submission readiness.
 
 ## Current Task
 
-Apply selected AI proposal changes safely after explicit user confirmation.
+Prepare Living Project Plan as a complete local educational AI product.
 
 ## Decisions
 
@@ -101,6 +101,11 @@ Apply selected AI proposal changes safely after explicit user confirmation.
 - Nested create tasks from proposals are rejected until a safe insertion policy is designed.
 - After successful apply, the existing indexing service is called for the demo project.
 - If reindex fails after Markdown write, the API returns a warning and suggests `npm run index:reset`.
+- Phase 7 does not add major product features or expand MVP scope.
+- UI polish keeps the same backend behavior and uses only vanilla HTML, CSS, and JavaScript.
+- Leaf tasks no longer show full progress bars in the UI to reduce visual clutter.
+- Section cards are collapsible through native `details`/`summary`.
+- Completed sections are visually more compact.
 - `npm run verify:db` is a separate real PostgreSQL + pgvector smoke test and is intentionally not part of `npm run verify`.
 - `verify:db` uses `FakeEmbeddingProvider`, temporary Markdown files, and a unique temporary project id.
 - `verify:db` cleans temporary database rows and temporary files in `finally`.
@@ -138,6 +143,8 @@ Apply selected AI proposal changes safely after explicit user confirmation.
 - Added Phase 6A.1 prompt examples for explicit completion, explicit pending work, and vague notes.
 - Added deterministic offline tests for completion calibration, pending calibration, vague notes, neighboring task safety, min-similarity filtering, source metadata, and Markdown read-only behavior.
 - Added Phase 6B proposal store and safe application tests for TTL, repeated apply prevention, stale preview protection, no-op behavior, checkbox-only completion, section-level create task insertion, backup safety, archive preservation, reindex invocation, and API handler validation.
+- Completed Phase 7 documentation pass and README rewrite for new users.
+- Confirmed `.env`, `*.bak`, and temporary files are ignored by Git.
 
 ## Problems
 
@@ -157,11 +164,16 @@ Apply selected AI proposal changes safely after explicit user confirmation.
 - Local Ollama chat models may still return invalid JSON after retry; the command now reports concise response diagnostics and suggests increasing `LLM_NUM_PREDICT` when output is truncated.
 - Deterministic preview calibration is intentionally conservative; only the Phase 6B application service can write selected, validated changes.
 - Phase 6B supports section-level task creation only. Proposal create tasks with `parentTaskId` are rejected.
+- Archive progress regression: moving completed tasks out of `PROJECT_PLAN.md` originally lowered visible progress; fixed by counting completed archive entries in project and section progress.
+- PostgreSQL port conflict: local PostgreSQL on `5432` conflicted with Docker PostgreSQL; fixed by publishing the project container on host port `5433`.
+- Embedding dimension mismatch: local Ollama model `nomic-embed-text-v2-moe` returns 768 dimensions; fixed by migration to `vector(768)` and matching `.env` defaults.
+- Unstable local LLM structured JSON: `qwen3.5:4b` sometimes returned truncated or schema-invalid JSON; fixed with `think:false`, `num_predict`, schema prompt reinforcement, safe diagnostics, and one repair retry.
+- Proposal quality calibration: local LLM was too cautious about explicit completion; fixed with few-shot prompt examples plus conservative deterministic calibration.
 
 ## Next Steps
 
-- Review Phase 6B safe apply behavior in the local UI.
-- Start Phase 7 only after an explicit user command.
+- Submit the MVP as a local educational AI product.
+- Future work should start only after an explicit new phase command.
 
 ## Completed Work
 
@@ -236,3 +248,6 @@ Apply selected AI proposal changes safely after explicit user confirmation.
 - Added safe proposal application service for selected complete/create operations.
 - Added `POST /api/proposals/apply`.
 - Added UI checkboxes and explicit confirmation for selected proposal changes.
+- Completed Phase 7 UI polish with collapsible sections, lighter leaf task rows, compact completed sections, and clearer proposal apply controls.
+- Rewrote `README.md` with problem, solution, features, architecture, RAG pipeline, safety model, setup, commands, demo scenario, tests, limitations, and future improvements.
+- Updated docs to mark all implementation phases complete for MVP submission.

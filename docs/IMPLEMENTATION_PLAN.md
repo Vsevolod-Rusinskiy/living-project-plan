@@ -4,6 +4,8 @@ Implementation should move one phase at a time. Do not start the next phase with
 
 ## Phase 0 - Documentation
 
+Status: completed.
+
 ### Goal
 
 Create the project documentation structure and define the MVP before writing application code.
@@ -40,6 +42,8 @@ Create the project documentation structure and define the MVP before writing app
 
 ## Phase 1 - Markdown Parser And Progress Calculation
 
+Status: completed.
+
 ### Goal
 
 Read `PROJECT_PLAN.md`, parse nested checkbox tasks, build a task tree, and calculate equal-weight progress.
@@ -74,6 +78,8 @@ Read `PROJECT_PLAN.md`, parse nested checkbox tasks, build a task tree, and calc
 
 ## Phase 2 - Archive Logic
 
+Status: completed.
+
 ### Goal
 
 Move older completed tasks from `PROJECT_PLAN.md` to `PROJECT_ARCHIVE.md` while keeping the main plan focused.
@@ -104,6 +110,8 @@ Move older completed tasks from `PROJECT_PLAN.md` to `PROJECT_ARCHIVE.md` while 
 - Do not automatically archive without user approval in final workflows.
 
 ## Phase 3 - Local Web UI
+
+Status: completed.
 
 ### Goal
 
@@ -136,6 +144,8 @@ Build a local web interface for reading the plan, showing progress, and entering
 
 ## Phase 4 - Database And Embeddings
 
+Status: completed.
+
 ### Goal
 
 Store parsed data and embeddings locally so plan chunks can be searched semantically.
@@ -166,6 +176,8 @@ Store parsed data and embeddings locally so plan chunks can be searched semantic
 
 ## Phase 5 - Semantic Search
 
+Status: completed.
+
 ### Goal
 
 Use a work note to retrieve the most relevant task chunks from the plan.
@@ -195,6 +207,8 @@ Use a work note to retrieve the most relevant task chunks from the plan.
 - Do not implement production-scale search infrastructure.
 
 ## Phase 6 - AI Patch Proposals
+
+Status: completed for MVP. Implemented as Phase 6A preview, Phase 6A.1 proposal calibration, and Phase 6B safe selected apply.
 
 ### Goal
 
@@ -230,6 +244,8 @@ Use retrieved context and a work note to ask AI for a structured proposal to upd
 
 ## Phase 7 - UX Polish, Edge Cases, README
 
+Status: completed for MVP submission readiness.
+
 ### Goal
 
 Improve reliability, clarify user-facing flows, and update documentation for MVP usage.
@@ -260,4 +276,3 @@ Improve reliability, clarify user-facing flows, and update documentation for MVP
 - Do not add user accounts.
 - Do not add multiple projects unless a new phase is explicitly approved.
 - Do not expand beyond MVP scope.
-

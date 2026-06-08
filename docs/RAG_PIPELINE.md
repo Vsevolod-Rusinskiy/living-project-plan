@@ -163,8 +163,11 @@ For the MVP, proposal-created tasks are supported only when `parentTaskId` is `n
 4. The app retrieves top-k relevant chunks.
 5. The app applies a minimum relevance threshold.
 6. The app displays sources to the user.
-7. In Phase 5, the app stops here and displays the related task sources.
-8. In a later phase, the app may send the work note and selected chunks to AI.
+7. For search-only flow, the app stops here and displays related task sources.
+8. For proposal flow, the app sends the work note and retrieved chunks to the local proposal LLM.
+9. The app validates the proposal JSON.
+10. The app stores the preview server-side and returns a `proposalId`.
+11. The user selects safe changes and explicitly confirms apply.
 
 Example:
 
@@ -221,49 +224,30 @@ AI should not receive:
 
 ## Expected AI JSON
 
-The AI should return JSON with a shape similar to:
+The AI should return JSON with this MVP shape:
 
 ```json
 {
   "summary": "Short explanation of the proposed plan update.",
-  "close_tasks": [
+  "completeTaskIds": ["chunk_1"],
+  "keepOpenTaskIds": ["chunk_2"],
+  "createTasks": [
     {
-      "task_id": "task_123",
-      "reason": "The work note says this task was completed.",
-      "source_ids": ["chunk_1"]
-    }
-  ],
-  "add_tasks": [
-    {
-      "parent_task_id": "task_456",
-      "title": "Add tests for malformed indentation",
-      "reason": "The parser work exposed an edge case.",
-      "source_ids": ["chunk_2"]
-    }
-  ],
-  "keep_open_tasks": [
-    {
-      "task_id": "task_789",
-      "reason": "The work note does not prove this is complete.",
-      "source_ids": ["chunk_3"]
-    }
-  ],
-  "archive_candidates": [
-    {
-      "task_id": "task_111",
-      "reason": "Task is completed and no longer recent.",
-      "source_ids": ["chunk_4"]
+      "sectionTitle": "Phase 7",
+      "parentTaskId": null,
+      "text": "Add final README demo scenario",
+      "reason": "The work note introduced a submission-readiness task."
     }
   ],
   "confidence": "medium",
-  "needs_user_clarification": false,
-  "clarifying_question": null
+  "warnings": [],
+  "sourceChunkIds": ["chunk_1"]
 }
 ```
 
 The app must validate this JSON before showing it as a proposal.
 
-Phase 6A validates the preview JSON and rejects unknown retrieved chunk IDs. The preview is displayed to the user but never applied.
+Phase 6A validates the preview JSON and rejects unknown retrieved chunk IDs. Phase 6B can apply only user-selected operations from the stored server-side preview.
 
 ## Source Display
 
@@ -331,10 +315,11 @@ The app should reject or flag AI output when:
 
 After a confirmed update:
 
-1. Write `PROJECT_PLAN.md`.
-2. Write `PROJECT_ARCHIVE.md` if archive changes are confirmed.
-3. Re-read `PROJECT_PLAN.md`.
-4. Rebuild the task tree.
-5. Recalculate progress.
-6. Rebuild or update chunks.
-7. Refresh embeddings for changed chunks.
+1. Write `PROJECT_PLAN.md` after explicit confirmation.
+2. Re-read `PROJECT_PLAN.md`.
+3. Rebuild the task tree.
+4. Recalculate progress.
+5. Rebuild or update chunks.
+6. Refresh embeddings for changed chunks.
+
+Archive apply is a separate confirmed workflow and may write `PROJECT_ARCHIVE.md`. AI proposal apply does not write `PROJECT_ARCHIVE.md`.

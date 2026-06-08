@@ -314,6 +314,40 @@ h2 {
   padding: 18px;
 }
 
+.section-card summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.section-card summary::-webkit-details-marker {
+  display: none;
+}
+
+.section-card summary::before {
+  color: #64748b;
+  content: "v";
+  font-size: 13px;
+  margin-right: 2px;
+}
+
+.section-card:not([open]) summary::before {
+  content: ">";
+}
+
+.section-complete {
+  box-shadow: none;
+  padding: 12px 14px;
+}
+
+.section-complete .task-list {
+  opacity: 0.82;
+}
+
+.section-title {
+  font-size: 18px;
+  font-weight: 700;
+}
+
 .section-title-row,
 .task-row {
   align-items: center;
@@ -341,6 +375,16 @@ h2 {
 .task {
   border-left: 3px solid #dbe4ef;
   padding-left: 12px;
+}
+
+.leaf-task {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.parent-task {
+  padding-top: 6px;
+  padding-bottom: 6px;
 }
 
 .task.completed .task-title {

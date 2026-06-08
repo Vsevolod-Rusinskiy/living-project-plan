@@ -101,18 +101,24 @@ async function applyArchive() {
 }
 
 function renderSection(section) {
-  const card = document.createElement("article");
-  card.className = "section-card";
+  const card = document.createElement("details");
+  card.className = `section-card${section.progressPercent === 100 ? " section-complete" : ""}`;
+  card.open = true;
 
-  const header = document.createElement("div");
+  const header = document.createElement("summary");
   header.className = "section-title-row";
 
-  const title = document.createElement(`h${Math.min(section.level + 1, 3)}`);
+  const title = document.createElement("span");
+  title.className = "section-title";
   title.textContent = section.title;
 
   const meta = document.createElement("div");
   meta.className = "section-meta";
-  meta.append(`${section.progressPercent}%`, progressBarSpan(section.progressBar));
+  meta.append(
+    `${section.progressPercent}%`,
+    progressBarSpan(section.progressBar),
+    secondaryMeta(`line ${section.lineStart}`)
+  );
 
   header.append(title, meta);
   card.append(header);
@@ -128,7 +134,8 @@ function renderSection(section) {
 
 function renderTask(task, depth) {
   const item = document.createElement("div");
-  item.className = `task ${task.status}`;
+  const isParent = task.tasks.length > 0;
+  item.className = `task ${task.status}${isParent ? " parent-task" : " leaf-task"}`;
   item.style.marginLeft = `${Math.min(depth * 18, 72)}px`;
 
   const row = document.createElement("div");
@@ -149,7 +156,10 @@ function renderTask(task, depth) {
   line.className = "line-number";
   line.textContent = `line ${task.lineStart}`;
 
-  meta.append(status, `${task.progressPercent}%`, progressBarSpan(task.progressBar), line);
+  meta.append(status, line);
+  if (isParent) {
+    meta.append(`${task.progressPercent}%`, progressBarSpan(task.progressBar));
+  }
   row.append(title, meta);
   item.append(row);
 
@@ -474,6 +484,13 @@ function renderSearchResult(result) {
 function progressBarSpan(value) {
   const span = document.createElement("span");
   span.className = "progress-bar";
+  span.textContent = value;
+  return span;
+}
+
+function secondaryMeta(value) {
+  const span = document.createElement("span");
+  span.className = "line-number";
   span.textContent = value;
   return span;
 }

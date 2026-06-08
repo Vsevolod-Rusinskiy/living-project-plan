@@ -72,6 +72,8 @@ The MVP includes:
 - Markdown file update after confirmation;
 - source display for retrieved plan fragments.
 
+Current MVP implementation status: complete for local educational submission. The implemented MVP uses a local Express web app, PostgreSQL with pgvector, Ollama embeddings, local Ollama proposal preview, and deterministic safe apply after explicit confirmation.
+
 ## Out Of Scope
 
 The MVP does not include:
@@ -136,6 +138,8 @@ Tasks should have stable internal IDs derived from position and content. Duplica
 
 The app must not write changes automatically. The user must review and confirm proposed updates.
 
+For the implemented MVP, AI proposal apply is limited to completing existing open checkbox tasks and adding new open tasks at an existing section level. The app rejects deletion, movement, text edits, heading changes, unknown task IDs, stale previews, expired proposals, and repeated apply.
+
 ### Low RAG Relevance
 
 If retrieved chunks have weak relevance, the app should tell the user that the proposal may be incomplete and ask for more detail.
@@ -164,3 +168,4 @@ The MVP is ready when:
 - the app preserves unrelated Markdown content as much as possible;
 - no file is changed without explicit user confirmation.
 
+Final MVP readiness status: satisfied for local use. Remaining limitations are documented in `README.md`.
