@@ -107,6 +107,31 @@ Phase 5.5 keeps the same boundary. It only adds provider/model/dimension configu
 
 The Ollama provider calls only the local `POST /api/embed` endpoint configured by `OLLAMA_BASE_URL`. It does not use API keys, chat completion APIs, or external services.
 
+## Phase 6A Preview Boundary
+
+Phase 6A adds read-only AI patch proposal preview. It sends only the user work note and retrieved task chunks to a proposal LLM provider.
+
+Phase 6A does not:
+
+- apply proposals to `PROJECT_PLAN.md`;
+- update `PROJECT_ARCHIVE.md`;
+- create backups;
+- add an Apply button;
+- start automatic task closure.
+
+The local Ollama proposal provider calls only `POST /api/chat` with `stream: false`, `think: false`, a structured JSON schema, and `options.num_predict` from `LLM_NUM_PREDICT`. It sends a compact context containing the work note plus retrieved task id, task text, section title, and similarity. Automated tests use a fake LLM provider and do not require Ollama.
+
+If Ollama returns empty, incomplete, or invalid JSON, the provider makes one repair retry with the same retrieved context and the specific validation error. If the retry still fails, the command reports safe diagnostics about the response length, truncation reason, model, HTTP status, and short content excerpts without logging the full prompt.
+
+Phase 6A.1 calibrates proposal quality after runtime validation without weakening safety:
+
+- explicit completion notes can mark only matching retrieved tasks complete;
+- explicit pending notes keep matching retrieved tasks open;
+- vague notes keep retrieved tasks open and should include a low-evidence warning;
+- neighboring tasks are not closed only because they are semantically similar;
+- retrieved sources are displayed from server-side search results even when the model returns an empty `sourceChunkIds` array;
+- `sourceChunkIds` is treated as model evidence and displayed separately from retrieved sources.
+
 ## Query Flow
 
 1. User enters a work note.
@@ -214,6 +239,8 @@ The AI should return JSON with a shape similar to:
 ```
 
 The app must validate this JSON before showing it as a proposal.
+
+Phase 6A validates the preview JSON and rejects unknown retrieved chunk IDs. The preview is displayed to the user but never applied.
 
 ## Source Display
 

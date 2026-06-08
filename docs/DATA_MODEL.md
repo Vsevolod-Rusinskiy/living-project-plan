@@ -46,7 +46,7 @@ For Phase 4, the application stores one deterministic local project row. Multipl
 
 Represents Markdown files managed or indexed by the app.
 
-MVP status: required.
+MVP status: Phase 6A implements preview in memory only. Persistence can be deferred until proposals can be accepted or rejected.
 
 Main fields:
 
@@ -173,7 +173,7 @@ Main fields:
 - `id` - stable proposal identifier.
 - `project_id` - owning project ID.
 - `work_note_id` - source work note ID.
-- `status` - `draft`, `accepted`, `rejected`, or `applied`.
+- `status` - `preview`, `draft`, `accepted`, `rejected`, or `applied`.
 - `raw_ai_response` - original AI response for debugging.
 - `validated_json` - parsed and validated proposal.
 - `sources` - retrieved chunks used to create the proposal.
@@ -183,18 +183,23 @@ Main fields:
 
 Expected proposal content:
 
-- `close_tasks` - task IDs AI suggests marking completed.
-- `add_tasks` - new tasks AI suggests adding.
-- `keep_open_tasks` - task IDs AI says should remain open.
-- `archive_candidates` - completed tasks that may be moved to archive.
-- `reasoning` - brief explanation.
-- `source_ids` - IDs of chunks used as evidence.
+- `summary` - short explanation of the preview.
+- `completeTaskIds` - retrieved chunk IDs AI suggests marking completed later.
+- `keepOpenTaskIds` - retrieved chunk IDs AI says should remain open.
+- `createTasks` - new task suggestions with section, optional parent, text, and reason.
+- `confidence` - `low`, `medium`, or `high`.
+- `warnings` - safety or evidence warnings.
+- `sourceChunkIds` - retrieved chunk IDs used as evidence.
 
 Purpose:
 
 - keeps AI output separate from deterministic file writes;
 - supports review and confirmation;
 - provides an audit trail for plan changes.
+
+Phase 6A note:
+
+Preview proposals are not applied, not backed up, and not written to Markdown.
 
 ## Relationships
 

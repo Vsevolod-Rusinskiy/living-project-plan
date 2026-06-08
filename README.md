@@ -12,7 +12,7 @@ The tool reads `PROJECT_PLAN.md`, builds a task tree from Markdown checkbox list
 
 ## Status
 
-Phase 5.5 in progress: local parser, progress calculation, archive logic, local web UI, PostgreSQL + pgvector indexing, read-only semantic task search, and safe switching between fake, OpenAI, and Ollama embeddings are implemented. AI patch proposals and RAG answers are not implemented yet.
+Phase 6A in progress: local parser, progress calculation, archive logic, local web UI, PostgreSQL + pgvector indexing, read-only semantic task search, and read-only AI patch proposal previews are implemented. Applying AI proposals is not implemented yet.
 
 ## Local Commands
 
@@ -78,6 +78,12 @@ Search related indexed tasks:
 npm run search -- --query "semantic search" --top-k 5
 ```
 
+Generate a read-only AI patch proposal preview:
+
+```bash
+npm run propose -- --note "Implemented semantic search. AI proposals are preview-only."
+```
+
 Stop the database:
 
 ```bash
@@ -99,7 +105,9 @@ npm run web
 
 `verify:db` uses the fake embedding provider, does not require `OPENAI_API_KEY`, does not call the OpenAI API, creates temporary Markdown files, and removes its temporary database rows after the smoke test.
 
-Semantic search is read-only. It uses the configured embedding provider to embed the query, searches existing task chunks in pgvector, and returns source metadata. It does not update `PROJECT_PLAN.md`, does not auto-index, and does not call chat completion APIs.
+Semantic search is read-only. It uses the configured embedding provider to embed the query, searches existing task chunks in pgvector, and returns source metadata. It does not update `PROJECT_PLAN.md` and does not auto-index.
+
+AI patch proposal preview is also read-only. It sends the work note plus retrieved task chunks to the configured local LLM provider and displays a structured proposal. It does not update `PROJECT_PLAN.md`, does not update `PROJECT_ARCHIVE.md`, does not create backups, and has no Apply action.
 
 ## Real Semantic Search Check
 
@@ -157,6 +165,41 @@ EMBEDDING_PROVIDER=fake
 ```
 
 The Ollama provider uses only `POST /api/embed`. It does not use a local chat model and does not send data to external services. The verified local model `nomic-embed-text-v2-moe` returns 768-dimensional vectors, so PostgreSQL uses `vector(768)`.
+
+## Local AI Proposal Preview With Ollama
+
+Phase 6A uses Ollama chat locally for preview-only proposals.
+
+1. Pull the local chat model:
+
+```bash
+ollama pull qwen3.5:4b
+```
+
+2. Set local `.env`:
+
+```bash
+LLM_PROVIDER=ollama
+LLM_MODEL=qwen3.5:4b
+LLM_NUM_PREDICT=2048
+RETRIEVAL_TOP_K=5
+RETRIEVAL_MIN_SIMILARITY=0.30
+OLLAMA_BASE_URL=http://localhost:11434
+```
+
+3. Make sure the embedding index exists:
+
+```bash
+npm run index:reset
+```
+
+4. Generate a preview:
+
+```bash
+npm run propose -- --note "Implemented semantic search. AI proposals are not implemented yet."
+```
+
+The proposal command and UI preview are read-only. They do not apply task closures or create new tasks in Markdown. The Ollama request uses `stream: false`, `think: false`, a structured JSON schema, and `LLM_NUM_PREDICT` to reduce truncated JSON responses. Retrieved sources are shown from server-side search results even if the model does not explicitly cite them; model-cited sources are displayed separately.
 
 ## Documentation Structure
 

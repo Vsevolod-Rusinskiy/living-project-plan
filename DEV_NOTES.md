@@ -2,11 +2,11 @@
 
 ## Current Phase
 
-Phase 5.5 - prepare real semantic retrieval checks.
+Phase 6A.1 - proposal quality calibration.
 
 ## Current Task
 
-Support safe switching between fake embeddings for automated tests and OpenAI/Ollama embeddings for manual semantic retrieval checks.
+Calibrate read-only proposal previews so explicit completion notes close matching retrieved tasks, pending notes stay open, and retrieval sources are displayed reliably.
 
 ## Decisions
 
@@ -72,7 +72,23 @@ Support safe switching between fake embeddings for automated tests and OpenAI/Ol
 - `POST /api/search` powers the local UI related task search block.
 - Search results include task text, task path, source file, source line, section title, status, and similarity.
 - Embedding provider/model must match the indexed chunks; dimension mismatch errors ask the user to rebuild the index with compatible settings.
-- AI patch proposals and chat completion API calls are not implemented.
+- Phase 6A AI patch proposals are preview-only.
+- Phase 6A does not apply proposed changes to Markdown.
+- Phase 6A has no Apply button and creates no backups.
+- `LLM_PROVIDER=fake` is used for automated tests.
+- `LLM_PROVIDER=ollama` uses local `POST /api/chat` with `stream: false`, `think: false`, configured `LLM_NUM_PREDICT`, and structured JSON schema output.
+- Default local proposal model is `qwen3.5:4b`.
+- Default local proposal generation budget is `LLM_NUM_PREDICT=2048`.
+- Ollama proposal preview sends only compact retrieved task context: chunk id, task text, section title, and similarity.
+- Ollama proposal preview makes one repair retry for empty, incomplete, or invalid JSON, then returns safe response diagnostics if JSON is still invalid.
+- Phase 6A.1 adds deterministic preview calibration after runtime validation, limited to retrieved task chunks only.
+- Explicit completion evidence can move a retrieved task into `completeTaskIds`; insufficient or pending evidence keeps tasks open.
+- Pending evidence is scoped to the matching note clause so one pending sentence does not cancel a separate completed task.
+- Preview `sources` now means all retrieved sources shown to the user.
+- Preview `evidenceUsedByModel` shows only sources explicitly referenced by the model through `sourceChunkIds`.
+- Proposal preview responses include applied `topK` and `minSimilarity`.
+- Proposal validation rejects unknown retrieved chunk IDs and empty created task text.
+- If retrieval finds no sufficiently relevant tasks, the proposal service does not call the LLM.
 - `npm run verify:db` is a separate real PostgreSQL + pgvector smoke test and is intentionally not part of `npm run verify`.
 - `verify:db` uses `FakeEmbeddingProvider`, temporary Markdown files, and a unique temporary project id.
 - `verify:db` cleans temporary database rows and temporary files in `finally`.
@@ -101,6 +117,14 @@ Support safe switching between fake embeddings for automated tests and OpenAI/Ol
 - Added Phase 5.5 tests for explicitly configured fake embeddings and offline index/search dimensions.
 - Added a local schema migration from earlier 1536-dimensional chunks to `vector(256)`, then a follow-up migration to `vector(768)` for `nomic-embed-text-v2-moe`.
 - Verified real Ollama model dimension: `nomic-embed-text-v2-moe` returns 768-dimensional vectors.
+- Added Phase 6A proposal preview with fake/Ollama LLM providers and offline tests.
+- Diagnosed real Ollama proposal preview instability caused by empty or truncated structured JSON responses.
+- Diagnosed a real `qwen3.5:4b` schema violation where the model returned numeric `confidence: 0.9` instead of the required string enum.
+- Added safe Ollama response diagnostics for invalid proposal JSON.
+- Added offline mock tests for Ollama `think: false`, schema format, `num_predict`, prompt requirements, and one retry.
+- Verified real `npm run propose -- --note "Implemented semantic search. AI proposals are not implemented yet."` with local Ollama after strengthening the prompt and repair retry.
+- Added Phase 6A.1 prompt examples for explicit completion, explicit pending work, and vague notes.
+- Added deterministic offline tests for completion calibration, pending calibration, vague notes, neighboring task safety, min-similarity filtering, source metadata, and Markdown read-only behavior.
 
 ## Problems
 
@@ -116,12 +140,15 @@ Support safe switching between fake embeddings for automated tests and OpenAI/Ol
 - Fake embeddings are not semantically meaningful; use OpenAI embeddings manually when checking retrieval quality.
 - OpenAI embeddings are not used by automated tests and should not be run without a local `.env` API key.
 - Ollama embeddings are not used by automated tests and require a local Ollama server plus pulled model for manual checks.
-- Phase 6 AI patch proposals have not started.
+- Ollama proposal preview requires local Ollama plus `qwen3.5:4b` for real manual checks.
+- Local Ollama chat models may still return invalid JSON after retry; the command now reports concise response diagnostics and suggests increasing `LLM_NUM_PREDICT` when output is truncated.
+- Deterministic preview calibration is intentionally conservative and does not apply changes to Markdown.
+- Applying AI proposals is not implemented.
 
 ## Next Steps
 
-- Review Phase 5.5 Ollama embedding manual check behavior.
-- Start Phase 6 AI patch proposals only after an explicit user command.
+- Review Phase 6A.1 proposal preview behavior.
+- Start Phase 6B apply/confirmation flow only after an explicit user command.
 
 ## Completed Work
 
@@ -184,3 +211,11 @@ Support safe switching between fake embeddings for automated tests and OpenAI/Ol
 - Added provider/model/dimensions diagnostics to index and search CLI output.
 - Added `OllamaEmbeddingProvider`.
 - Added offline mock tests for Ollama batch requests, unavailable endpoint errors, missing model errors, and dimension mismatch errors.
+- Added proposal LLM abstraction with fake and Ollama providers.
+- Added structured proposal JSON schema and runtime validation.
+- Added `createPatchProposal` service.
+- Added `npm run propose`.
+- Added `POST /api/proposals/preview`.
+- Added read-only AI patch proposal preview UI block.
+- Added structured-output hardening for Ollama proposal preview.
+- Added proposal quality calibration and reliable retrieved source display.

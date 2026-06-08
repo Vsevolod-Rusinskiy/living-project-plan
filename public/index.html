@@ -92,6 +92,52 @@
         <ul id="search-results" class="search-results"></ul>
       </section>
 
+      <section class="proposal-panel" aria-label="AI patch proposal preview">
+        <div>
+          <h2>AI patch proposal preview</h2>
+          <p class="muted">Preview only. No project files will be changed.</p>
+        </div>
+        <label class="search-label">
+          Work note
+          <textarea id="proposal-note" rows="4" placeholder="Describe completed work or changed plans"></textarea>
+        </label>
+        <div class="search-controls">
+          <label>
+            Top K
+            <input id="proposal-top-k" type="number" min="1" step="1" value="5">
+          </label>
+          <label>
+            Min similarity
+            <input id="proposal-min-similarity" type="number" step="0.01" value="0.30">
+          </label>
+          <button id="proposal-button" type="button">Generate proposal</button>
+        </div>
+        <p id="proposal-message" class="message" role="status"></p>
+        <div id="proposal-output" class="proposal-output" hidden>
+          <p class="preview-warning">Preview only. No project files will be changed.</p>
+          <h3>Retrieval settings</h3>
+          <p id="proposal-threshold"></p>
+          <h3>Retrieved tasks</h3>
+          <ul id="proposal-retrieved" class="search-results"></ul>
+          <h3>Summary</h3>
+          <p id="proposal-summary"></p>
+          <h3>Complete tasks</h3>
+          <ul id="proposal-complete" class="preview-list"></ul>
+          <h3>Keep open tasks</h3>
+          <ul id="proposal-keep-open" class="preview-list"></ul>
+          <h3>Create tasks</h3>
+          <ul id="proposal-create" class="preview-list"></ul>
+          <h3>Confidence</h3>
+          <p id="proposal-confidence"></p>
+          <h3>Warnings</h3>
+          <ul id="proposal-warnings" class="preview-list"></ul>
+          <h3>Retrieved sources</h3>
+          <ul id="proposal-sources" class="search-results"></ul>
+          <h3>Sources explicitly referenced by model</h3>
+          <ul id="proposal-model-sources" class="search-results"></ul>
+        </div>
+      </section>
+
       <section aria-label="Project sections">
         <div class="section-heading">
           <h2>Plan tree</h2>

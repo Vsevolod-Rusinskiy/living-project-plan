@@ -23,7 +23,23 @@ const elements = {
   searchMinSimilarity: document.querySelector("#search-min-similarity"),
   searchButton: document.querySelector("#search-button"),
   searchMessage: document.querySelector("#search-message"),
-  searchResults: document.querySelector("#search-results")
+  searchResults: document.querySelector("#search-results"),
+  proposalNote: document.querySelector("#proposal-note"),
+  proposalTopK: document.querySelector("#proposal-top-k"),
+  proposalMinSimilarity: document.querySelector("#proposal-min-similarity"),
+  proposalButton: document.querySelector("#proposal-button"),
+  proposalMessage: document.querySelector("#proposal-message"),
+  proposalOutput: document.querySelector("#proposal-output"),
+  proposalRetrieved: document.querySelector("#proposal-retrieved"),
+  proposalThreshold: document.querySelector("#proposal-threshold"),
+  proposalSummary: document.querySelector("#proposal-summary"),
+  proposalComplete: document.querySelector("#proposal-complete"),
+  proposalKeepOpen: document.querySelector("#proposal-keep-open"),
+  proposalCreate: document.querySelector("#proposal-create"),
+  proposalConfidence: document.querySelector("#proposal-confidence"),
+  proposalWarnings: document.querySelector("#proposal-warnings"),
+  proposalSources: document.querySelector("#proposal-sources"),
+  proposalModelSources: document.querySelector("#proposal-model-sources")
 };
 
 elements.refreshButton.addEventListener("click", () => loadPlan());
@@ -32,6 +48,7 @@ elements.applyButton.addEventListener("click", () => applyArchive());
 elements.cancelButton.addEventListener("click", clearPreview);
 elements.indexButton.addEventListener("click", updateIndex);
 elements.searchButton.addEventListener("click", searchRelatedTasks);
+elements.proposalButton.addEventListener("click", generateProposalPreview);
 
 await loadPlan();
 
@@ -221,6 +238,106 @@ async function searchRelatedTasks() {
   } finally {
     elements.searchButton.disabled = false;
   }
+}
+
+async function generateProposalPreview() {
+  const workNote = elements.proposalNote.value.trim();
+  if (!workNote) {
+    elements.proposalMessage.textContent = "Enter a work note first.";
+    elements.proposalOutput.hidden = true;
+    return;
+  }
+
+  elements.proposalButton.disabled = true;
+  elements.proposalMessage.textContent = "Generating proposal preview...";
+  elements.proposalOutput.hidden = true;
+
+  try {
+    const result = await requestJson("/api/proposals/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        workNote,
+        topK: readPositiveInteger(elements.proposalTopK.value, 5),
+        minSimilarity: readNumber(elements.proposalMinSimilarity.value, 0.3)
+      })
+    });
+
+    renderProposal(result);
+    elements.proposalMessage.textContent = result.message;
+  } catch (error) {
+    elements.proposalMessage.textContent = error instanceof Error ? error.message : String(error);
+  } finally {
+    elements.proposalButton.disabled = false;
+  }
+}
+
+function renderProposal(result) {
+  const tasksById = new Map(result.retrievedTasks.map((task) => [task.id, task]));
+  elements.proposalThreshold.textContent = `Top K ${result.topK}; min similarity ${result.minSimilarity}`;
+  elements.proposalRetrieved.replaceChildren(...result.retrievedTasks.map(renderSearchResult));
+
+  if (!result.proposal) {
+    elements.proposalSummary.textContent = "No proposal generated.";
+    elements.proposalComplete.replaceChildren(emptyListItem("none"));
+    elements.proposalKeepOpen.replaceChildren(emptyListItem("none"));
+    elements.proposalCreate.replaceChildren(emptyListItem("none"));
+    elements.proposalConfidence.textContent = "none";
+    elements.proposalWarnings.replaceChildren(...result.warnings.map((warning) => listItem(warning)));
+    elements.proposalSources.replaceChildren();
+    elements.proposalModelSources.replaceChildren();
+    elements.proposalOutput.hidden = false;
+    return;
+  }
+
+  elements.proposalSummary.textContent = result.proposal.summary;
+  elements.proposalComplete.replaceChildren(...renderTaskIdList(result.proposal.completeTaskIds, tasksById));
+  elements.proposalKeepOpen.replaceChildren(...renderTaskIdList(result.proposal.keepOpenTaskIds, tasksById));
+  elements.proposalCreate.replaceChildren(...renderCreateTasks(result.proposal.createTasks));
+  elements.proposalConfidence.textContent = result.proposal.confidence;
+  elements.proposalWarnings.replaceChildren(...renderTextList(result.proposal.warnings));
+  elements.proposalSources.replaceChildren(...result.sources.map(renderSearchResult));
+  elements.proposalModelSources.replaceChildren(...renderSourceList(result.evidenceUsedByModel));
+  elements.proposalOutput.hidden = false;
+}
+
+function renderTaskIdList(ids, tasksById) {
+  if (ids.length === 0) {
+    return [emptyListItem("none")];
+  }
+
+  return ids.map((id) => {
+    const task = tasksById.get(id);
+    return listItem(task ? `${task.taskText} (${task.sourceFile}:${task.lineStart})` : id);
+  });
+}
+
+function renderCreateTasks(tasks) {
+  if (tasks.length === 0) {
+    return [emptyListItem("none")];
+  }
+
+  return tasks.map((task) => listItem(`${task.text} — ${task.reason}`));
+}
+
+function renderTextList(values) {
+  return values.length === 0 ? [emptyListItem("none")] : values.map(listItem);
+}
+
+function renderSourceList(values) {
+  return values.length === 0 ? [emptyListItem("none")] : values.map(renderSearchResult);
+}
+
+function listItem(text) {
+  const item = document.createElement("li");
+  item.textContent = text;
+  return item;
+}
+
+function emptyListItem(text) {
+  const item = listItem(text);
+  item.className = "muted";
+  return item;
 }
 
 function renderSearchResult(result) {

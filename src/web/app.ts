@@ -10,6 +10,9 @@ import { indexProjectPlan } from "../indexing/index-service.js";
 import type { IndexSummary } from "../indexing/types.js";
 import { progressBar } from "../progress.js";
 import { parseProjectPlanFile } from "../parser.js";
+import { createProposalLlmProvider } from "../proposals/llm-providers.js";
+import { createPatchProposal } from "../proposals/proposal-service.js";
+import type { PatchProposalPreview } from "../proposals/types.js";
 import { defaultSearchProjectId, searchRelatedTasks, type SearchRelatedTasksResult } from "../search/search-service.js";
 import type { ProjectPlan, SectionNode, TaskNode } from "../types.js";
 
@@ -20,6 +23,7 @@ export interface WebAppOptions {
   staticRoot?: string;
   indexHandler?: () => Promise<IndexSummary>;
   searchHandler?: (input: SearchRequest) => Promise<SearchRelatedTasksResult>;
+  proposalHandler?: (input: ProposalRequest) => Promise<PatchProposalPreview>;
 }
 
 export interface WebPlanResponse {
@@ -74,6 +78,18 @@ interface SearchRequestBody {
   minSimilarity?: unknown;
 }
 
+export interface ProposalRequest {
+  workNote: string;
+  topK: number;
+  minSimilarity: number;
+}
+
+interface ProposalRequestBody {
+  workNote?: unknown;
+  topK?: unknown;
+  minSimilarity?: unknown;
+}
+
 export function createWebApp(options: WebAppOptions = {}): express.Express {
   const workspaceRoot = resolve(options.workspaceRoot ?? "data/workspace");
   const planPath = resolve(options.planPath ?? join(workspaceRoot, "PROJECT_PLAN.md"));
@@ -81,6 +97,8 @@ export function createWebApp(options: WebAppOptions = {}): express.Express {
   const staticRoot = resolve(options.staticRoot ?? "public");
   const indexHandler = options.indexHandler ?? (() => runPostgresIndex(planPath));
   const searchHandler = options.searchHandler ?? ((input) => runPostgresSearch(input));
+  const proposalHandler = options.proposalHandler ?? ((input) => runPostgresProposal(input));
+  const proposalDefaults = loadConfig();
   const app = express();
 
   app.use(express.json());
@@ -128,6 +146,17 @@ export function createWebApp(options: WebAppOptions = {}): express.Express {
     }
   });
 
+  app.post("/api/proposals/preview", async (request: Request<object, object, ProposalRequestBody>, response: Response) => {
+    try {
+      response.json(await runProposalHandler(proposalHandler, parseProposalRequest(request.body, {
+        topK: proposalDefaults.retrievalTopK,
+        minSimilarity: proposalDefaults.retrievalMinSimilarity
+      })));
+    } catch (error) {
+      sendError(response, error);
+    }
+  });
+
   return app;
 }
 
@@ -140,6 +169,13 @@ export async function runSearchHandler(
   input: SearchRequest
 ): Promise<SearchRelatedTasksResult> {
   return searchHandler(input);
+}
+
+export async function runProposalHandler(
+  proposalHandler: (input: ProposalRequest) => Promise<PatchProposalPreview>,
+  input: ProposalRequest
+): Promise<PatchProposalPreview> {
+  return proposalHandler(input);
 }
 
 async function runPostgresIndex(planPath: string): Promise<IndexSummary> {
@@ -173,6 +209,27 @@ async function runPostgresSearch(input: SearchRequest): Promise<SearchRelatedTas
       minSimilarity: input.minSimilarity,
       embeddingProvider: provider,
       repository
+    });
+  } finally {
+    await repository.close();
+  }
+}
+
+async function runPostgresProposal(input: ProposalRequest): Promise<PatchProposalPreview> {
+  const config = loadConfig();
+  const embeddingProvider = createEmbeddingProvider(config);
+  const llmProvider = createProposalLlmProvider(config);
+  const repository = new PostgresTaskChunkRepository(config.databaseUrl);
+
+  try {
+    await repository.connect();
+    return await createPatchProposal({
+      workNote: input.workNote,
+      topK: input.topK,
+      minSimilarity: input.minSimilarity,
+      embeddingProvider,
+      searchRepository: repository,
+      llmProvider
     });
   } finally {
     await repository.close();
@@ -288,6 +345,31 @@ export function parseSearchRequest(body: SearchRequestBody): SearchRequest {
 
   return {
     query: body.query,
+    topK,
+    minSimilarity
+  };
+}
+
+export function parseProposalRequest(
+  body: ProposalRequestBody,
+  defaults: { topK: number; minSimilarity: number } = { topK: 5, minSimilarity: 0.3 }
+): ProposalRequest {
+  if (typeof body.workNote !== "string" || !body.workNote.trim()) {
+    throw new Error("workNote is required");
+  }
+
+  const topK = body.topK === undefined ? defaults.topK : body.topK;
+  if (typeof topK !== "number" || !Number.isInteger(topK) || topK <= 0) {
+    throw new Error("topK must be a positive integer");
+  }
+
+  const minSimilarity = body.minSimilarity === undefined ? defaults.minSimilarity : body.minSimilarity;
+  if (typeof minSimilarity !== "number" || Number.isNaN(minSimilarity)) {
+    throw new Error("minSimilarity must be a number");
+  }
+
+  return {
+    workNote: body.workNote,
     topK,
     minSimilarity
   };

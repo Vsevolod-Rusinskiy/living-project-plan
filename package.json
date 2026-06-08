@@ -18,6 +18,7 @@
     "index": "npm run build && node dist/src/index-cli.js",
     "index:reset": "npm run build && node dist/src/index-cli.js --reset",
     "search": "npm run build && node dist/src/search-cli.js",
+    "propose": "npm run build && node dist/src/propose-cli.js",
     "web": "npm run build && node dist/src/web-server.js"
   },
   "devDependencies": {

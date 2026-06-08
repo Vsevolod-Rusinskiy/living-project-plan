@@ -125,13 +125,15 @@ h2 {
 
 .archive-panel,
 .index-panel,
-.search-panel {
+.search-panel,
+.proposal-panel {
   margin-bottom: 28px;
   padding: 20px;
 }
 
 .index-panel,
-.search-panel {
+.search-panel,
+.proposal-panel {
   background: #fff;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
@@ -267,6 +269,30 @@ h2 {
   flex-wrap: wrap;
   gap: 8px;
   font-size: 13px;
+}
+
+.proposal-output {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.proposal-output[hidden] {
+  display: none;
+}
+
+.proposal-output h3 {
+  font-size: 15px;
+  margin-top: 8px;
+}
+
+.preview-warning {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 6px;
+  color: #9a3412;
+  margin: 0;
+  padding: 10px 12px;
 }
 
 .section-heading {

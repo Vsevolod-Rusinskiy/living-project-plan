@@ -180,6 +180,15 @@ Responsibilities:
 - reference retrieved sources;
 - return machine-readable JSON.
 
+Phase 6A implementation:
+
+- uses a `ProposalLlmProvider` abstraction;
+- supports `fake` for automated tests;
+- supports local `ollama` via `POST /api/chat`;
+- sends only retrieved task chunks and the work note;
+- validates structured JSON before display;
+- displays preview only and does not write Markdown files.
+
 ### User Confirmation
 
 The safety gate before any write.
@@ -238,7 +247,7 @@ Includes:
 
 RAG logic should keep the AI context small and focused. It should not send the entire project plan unless the plan is small enough and the user accepts that behavior.
 
-Current Phase 5.5 boundary: indexing and retrieval/top-k search exist. Search is read-only, does not auto-index, does not modify Markdown files, and does not call chat completion APIs. Provider/model/dimension mismatches require reindexing. AI patch proposals remain future work.
+Current Phase 6A boundary: indexing, retrieval/top-k search, and read-only AI proposal preview exist. Search and preview do not auto-index, do not modify Markdown files, and do not apply AI suggestions. Provider/model/dimension mismatches require reindexing. Ollama proposal preview uses compact retrieved context, schema-bound JSON output, `think: false`, `stream: false`, configured `LLM_NUM_PREDICT`, and one repair retry for empty or incomplete JSON. Phase 6A.1 adds conservative deterministic calibration for explicit completed/pending evidence and displays retrieved sources separately from model-referenced sources. Applying proposals remains future work.
 
 ## AI Logic
 

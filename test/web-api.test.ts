@@ -3,7 +3,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyArchive, parseSearchRequest, previewArchive, readProjectState, runIndexHandler, runSearchHandler } from "../src/web/app.js";
+import {
+  applyArchive,
+  parseProposalRequest,
+  parseSearchRequest,
+  previewArchive,
+  readProjectState,
+  runIndexHandler,
+  runProposalHandler,
+  runSearchHandler
+} from "../src/web/app.js";
 
 test("GET /api/plan returns project structure", async () => {
   const workspace = await createWorkspace(`# Project
@@ -203,6 +212,63 @@ test("POST /api/search returns JSON results", async () => {
 
 test("POST /api/search rejects empty query", async () => {
   assert.throws(() => parseSearchRequest({ query: "   " }), /query is required/);
+});
+
+test("POST /api/proposals/preview returns JSON", async () => {
+  const payload = await runProposalHandler(
+    async (input) => ({
+      proposal: {
+        summary: `Preview for ${input.workNote}`,
+        completeTaskIds: [],
+        keepOpenTaskIds: ["chunk-1"],
+        createTasks: [],
+        confidence: "medium",
+        warnings: [],
+        sourceChunkIds: ["chunk-1"]
+      },
+      retrievedTasks: [{
+        id: "chunk-1",
+        taskText: "Implement semantic search",
+        taskPath: "Project > RAG > Implement semantic search",
+        sectionTitle: "RAG",
+        sourceFile: "PROJECT_PLAN.md",
+        lineStart: 12,
+        completed: false,
+        similarity: 0.91
+      }],
+      sources: [{
+        id: "chunk-1",
+        taskText: "Implement semantic search",
+        taskPath: "Project > RAG > Implement semantic search",
+        sectionTitle: "RAG",
+        sourceFile: "PROJECT_PLAN.md",
+        lineStart: 12,
+        completed: false,
+        similarity: 0.91
+      }],
+      evidenceUsedByModel: [],
+      topK: input.topK,
+      minSimilarity: input.minSimilarity,
+      message: "Proposal preview generated. Preview only. No Markdown files changed.",
+      warnings: [],
+      embeddingProvider: "controlled",
+      embeddingModel: "controlled-embedding",
+      embeddingDimensions: 3,
+      llmProvider: "fake",
+      llmModel: "fake-proposal-v1"
+    }),
+    parseProposalRequest({ workNote: "Implemented semantic search", topK: 5, minSimilarity: 0.3 })
+  );
+
+  assert.equal(payload.proposal?.summary, "Preview for Implemented semantic search");
+  assert.equal(payload.retrievedTasks[0].taskText, "Implement semantic search");
+  assert.equal(payload.sources[0].sourceFile, "PROJECT_PLAN.md");
+  assert.equal(payload.topK, 5);
+  assert.equal(payload.minSimilarity, 0.3);
+});
+
+test("POST /api/proposals/preview rejects empty workNote", async () => {
+  assert.throws(() => parseProposalRequest({ workNote: "   " }), /workNote is required/);
 });
 
 async function createWorkspace(planMarkdown: string, archiveMarkdown?: string): Promise<{
